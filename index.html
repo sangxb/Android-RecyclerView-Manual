@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="基于 AndroidX RecyclerView 1.3.2 / 1.4.x 源码与 120Hz 生产级调优实践编写：20% 现代 Kotlin 工程实战（ListAdapter / ConcatAdapter / SnapHelper），80% 内核源码深潜（三步预测布局、四级缓存状态机、GapWorker 跨帧预取、Myers 差分与动画流水线、线上 Top 18 踩坑治理）。" />
+  <title>Android RecyclerView 源码与性能优化详解 · 主入口门户</title>
+  <link rel="stylesheet" href="./assets/styles.css" />
+</head>
+<body data-base=".">
+  <div id="reading-progress" aria-hidden="true"></div>
+
+  <header class="top-header">
+    <div class="header-left">
+      <a class="brand" href="./index.html">
+        <span>RecyclerView 专家手册</span>
+        <span class="brand-badge">AndroidX 1.3+ · 源码版</span>
+      </a>
+      <nav class="header-nav" aria-label="模块导航">
+        <a href="./index.html" class="active">首页总览</a>
+        <a href="./pages/01-basics-components.html" class="">01 架构与实战</a>
+        <a href="./pages/02-layout-draw-pipeline.html" class="">02 三步布局管线</a>
+        <a href="./pages/03-four-level-cache.html" class="">03 四级缓存内核</a>
+        <a href="./pages/04-prefetch-scroll.html" class="">04 滑动与预取</a>
+        <a href="./pages/05-diff-animator-pool.html" class="">05 差分动画池</a>
+        <a href="./pages/06-perf-pitfalls.html" class="">06 120Hz与排障</a>
+      </nav>
+    </div>
+    <div class="header-right">
+      <button id="search-trigger" class="search-trigger" type="button" aria-label="全站搜索">
+        <span>🔍 <span class="search-text">全站搜索 6 大模块...</span></span>
+        <span class="search-kbd">⌘K</span>
+      </button>
+      <button id="theme-toggle" class="icon-btn" type="button" aria-label="切换主题">🌙 暗黑</button>
+    </div>
+  </header>
+
+  <div class="layout portal-layout" id="top">
+    <main class="portal-main">
+      <section class="hero">
+        <div class="hero-tags"><span class="hero-tag">AndroidX RecyclerView 1.3.2+</span><span class="hero-tag">Kotlin 实战 + 原生 Java 源码</span><span class="hero-tag">四级缓存 & GapWorker 预取</span><span class="hero-tag">120Hz 丝滑调优 · 零外部 CDN</span></div>
+        <h1>Android RecyclerView 源码与性能优化详解</h1>
+        <p class="hero-desc">基于 <strong>AndroidX RecyclerView 1.3.2 / 1.4.x</strong> 源码与 120Hz 生产级调优实践编写：20% 现代 Kotlin 工程实战（<code>ListAdapter</code> / <code>ConcatAdapter</code> / <code>SnapHelper</code>），80% 内核源码深潜（三步预测布局、四级缓存状态机、<code>GapWorker</code> 跨帧预取、Myers 差分与动画流水线、线上 Top 18 踩坑治理）。</p>
+        <div class="hero-stats"><div class="stat-card"><span class="stat-num">6 篇</span><span class="stat-label">独立深度专题手册</span></div><div class="stat-card"><span class="stat-num">7 幅</span><span class="stat-label">矢量架构与时序图</span></div><div class="stat-card"><span class="stat-num">Top 18</span><span class="stat-label">线上高频踩坑避雷</span></div><div class="stat-card"><span class="stat-num">20 类</span><span class="stat-label">源码断点索引 & QA</span></div></div>
+      </section>
+
+      <div class="portal-section-head">
+        <h2>📚 核心专题手册目录（点击模块或小节直达）</h2>
+        <span>每篇独立成页，配备左侧大纲 + 上下章联动 + 全站跨页检索</span>
+      </div>
+
+      <section class="module-grid">
+        
+        <article class="module-card">
+          <div class="module-card-top">
+            <span class="module-card-num">MODULE 01</span>
+            <span class="module-weight">核心实战 · ~20%</span>
+          </div>
+          <h3><a href="./pages/01-basics-components.html" style="color:inherit;text-decoration:none;">模块一：插件化架构总览与现代组件实战</a></h3>
+          <p>解析 RecyclerView 五大插件化组件解耦哲学，手把手落地 Kotlin ListAdapter + DiffUtil + Payload 局部无闪烁刷新、ConcatAdapter 多业务拼装与 SnapHelper 吸附机制。</p>
+          <div class="module-topics"><span class="topic-chip">ListAdapter</span><span class="topic-chip">DiffUtil Payload</span><span class="topic-chip">ConcatAdapter</span><span class="topic-chip">SnapHelper</span></div>
+          <ul style="list-style:none;padding:10px 12px;margin:0 0 14px;background:var(--bg-subtle);border-radius:8px;border:1px solid var(--border-color);">
+            <li style="margin-bottom:3px;"><a href="./pages/01-basics-components.html#sec-1-1" style="color:var(--text-secondary);text-decoration:none;font-size:0.82rem;">▸ 1.1 RecyclerView 插件化架构总览与设计哲学</a></li><li style="margin-bottom:3px;"><a href="./pages/01-basics-components.html#sec-1-2" style="color:var(--text-secondary);text-decoration:none;font-size:0.82rem;">▸ 1.2 现代 Kotlin ListAdapter + DiffUtil + Payload 局部刷新实战</a></li><li style="margin-bottom:3px;"><a href="./pages/01-basics-components.html#sec-1-3" style="color:var(--text-secondary);text-decoration:none;font-size:0.82rem;">▸ 1.3 ConcatAdapter 多业务模块化拼装与 ViewType 隔离</a></li><li style="margin-bottom:3px;"><a href="./pages/01-basics-components.html#sec-1-4" style="color:var(--text-secondary);text-decoration:none;font-size:0.82rem;">▸ 1.4 SnapHelper 居中吸附原理与自定义平滑对齐</a></li>
+          </ul>
+          <a class="module-card-cta" href="./pages/01-basics-components.html" style="text-decoration:none;">
+            <span>进入独立精讲手册（4 大专题）</span>
+            <span>→</span>
+          </a>
+        </article>
+        <article class="module-card">
+          <div class="module-card-top">
+            <span class="module-card-num core">MODULE 02</span>
+            <span class="module-weight">源码深潜 · ~15%</span>
+          </div>
+          <h3><a href="./pages/02-layout-draw-pipeline.html" style="color:inherit;text-decoration:none;">模块二：渲染测量与三步预测布局源码深潜</a></h3>
+          <p>深入 onMeasure/AutoMeasure 与 dispatchLayoutStep1/2/3 预测性动画状态机，拆解 LinearLayoutManager.fill() 锚点填充与回收循环，实战手写吸顶分组 ItemDecoration。</p>
+          <div class="module-topics"><span class="topic-chip">dispatchLayoutStep1/2/3</span><span class="topic-chip">AutoMeasure</span><span class="topic-chip">LinearLayoutManager.fill</span><span class="topic-chip">StickyDecoration</span></div>
+          <ul style="list-style:none;padding:10px 12px;margin:0 0 14px;background:var(--bg-subtle);border-radius:8px;border:1px solid var(--border-color);">
+            <li style="margin-bottom:3px;"><a href="./pages/02-layout-draw-pipeline.html#sec-2-1" style="color:var(--text-secondary);text-decoration:none;font-size:0.82rem;">▸ 2.1 onMeasure / onLayout 与 AutoMeasure 自动测量机制</a></li><li style="margin-bottom:3px;"><a href="./pages/02-layout-draw-pipeline.html#sec-2-2" style="color:var(--text-secondary);text-decoration:none;font-size:0.82rem;">▸ 2.2 dispatchLayoutStep1 / 2 / 3 预测性动画三步布局源码深潜</a></li><li style="margin-bottom:3px;"><a href="./pages/02-layout-draw-pipeline.html#sec-2-3" style="color:var(--text-secondary);text-decoration:none;font-size:0.82rem;">▸ 2.3 LinearLayoutManager.fill() 锚点定位与按需填充/回收循环</a></li><li style="margin-bottom:3px;"><a href="./pages/02-layout-draw-pipeline.html#sec-2-4" style="color:var(--text-secondary);text-decoration:none;font-size:0.82rem;">▸ 2.4 ItemDecoration 三大回调执行时机与手写吸顶分组实战</a></li>
+          </ul>
+          <a class="module-card-cta" href="./pages/02-layout-draw-pipeline.html" style="text-decoration:none;">
+            <span>进入独立精讲手册（4 大专题）</span>
+            <span>→</span>
+          </a>
+        </article>
+        <article class="module-card">
+          <div class="module-card-top">
+            <span class="module-card-num core">MODULE 03</span>
+            <span class="module-weight">重头戏 · ~22%</span>
+          </div>
+          <h3><a href="./pages/03-four-level-cache.html" style="color:inherit;text-decoration:none;">模块三：四级缓存复用机制源码深潜（核心）</a></h3>
+          <p>全书最硬核章节：SVG 状态机全景图解 L1 Scrap → L2 CachedViews → L3 ViewCacheExtension → L4 RecycledViewPool，逐行剖析查询/回收源码，内置交互式四级缓存命中模拟器。</p>
+          <div class="module-topics"><span class="topic-chip">mAttachedScrap</span><span class="topic-chip">mCachedViews</span><span class="topic-chip">RecycledViewPool</span><span class="topic-chip">交互式缓存模拟器</span></div>
+          <ul style="list-style:none;padding:10px 12px;margin:0 0 14px;background:var(--bg-subtle);border-radius:8px;border:1px solid var(--border-color);">
+            <li style="margin-bottom:3px;"><a href="./pages/03-four-level-cache.html#sec-3-1" style="color:var(--text-secondary);text-decoration:none;font-size:0.82rem;">▸ 3.1 四级缓存架构全景与设计哲学</a></li><li style="margin-bottom:3px;"><a href="./pages/03-four-level-cache.html#sec-3-2" style="color:var(--text-secondary);text-decoration:none;font-size:0.82rem;">▸ 3.2 Scrap vs Recycle 本质区别：detachAndScrapAttachedViews 剖析</a></li><li style="margin-bottom:3px;"><a href="./pages/03-four-level-cache.html#sec-3-3" style="color:var(--text-secondary);text-decoration:none;font-size:0.82rem;">▸ 3.3 逐行深潜 tryGetViewHolderForPositionByDeadline() 完整查询源码</a></li><li style="margin-bottom:3px;"><a href="./pages/03-four-level-cache.html#sec-3-4" style="color:var(--text-secondary);text-decoration:none;font-size:0.82rem;">▸ 3.4 回收链路 recycleViewHolderInternal() 与 ViewHolder 标志位状态机</a></li>
+          </ul>
+          <a class="module-card-cta" href="./pages/03-four-level-cache.html" style="text-decoration:none;">
+            <span>进入独立精讲手册（4 大专题）</span>
+            <span>→</span>
+          </a>
+        </article>
+        <article class="module-card">
+          <div class="module-card-top">
+            <span class="module-card-num core">MODULE 04</span>
+            <span class="module-weight">流畅内核 · ~15%</span>
+          </div>
+          <h3><a href="./pages/04-prefetch-scroll.html" style="color:inherit;text-decoration:none;">模块四：滑动引擎、GapWorker 跨帧预取与嵌套滑动</a></h3>
+          <p>从 onTouchEvent → scrollByInternal → ViewFlinger 拆解滑动闭环，详解 GapWorker 如何利用两帧 VSYNC 间隙提前 create/bind ViewHolder，以及 NestedScrollingChild3 冲突治理。</p>
+          <div class="module-topics"><span class="topic-chip">ViewFlinger</span><span class="topic-chip">GapWorker</span><span class="topic-chip">initialPrefetchItemCount</span><span class="topic-chip">NestedScrollingChild3</span></div>
+          <ul style="list-style:none;padding:10px 12px;margin:0 0 14px;background:var(--bg-subtle);border-radius:8px;border:1px solid var(--border-color);">
+            <li style="margin-bottom:3px;"><a href="./pages/04-prefetch-scroll.html#sec-4-1" style="color:var(--text-secondary);text-decoration:none;font-size:0.82rem;">▸ 4.1 触摸滑动引擎：onTouchEvent → scrollByInternal → ViewFlinger 惯性滚动</a></li><li style="margin-bottom:3px;"><a href="./pages/04-prefetch-scroll.html#sec-4-2" style="color:var(--text-secondary);text-decoration:none;font-size:0.82rem;">▸ 4.2 GapWorker 跨帧 VSYNC 空闲预取机制源码深潜</a></li><li style="margin-bottom:3px;"><a href="./pages/04-prefetch-scroll.html#sec-4-3" style="color:var(--text-secondary);text-decoration:none;font-size:0.82rem;">▸ 4.3 嵌套横向 RecyclerView 必配 initialPrefetchItemCount 源码原理</a></li><li style="margin-bottom:3px;"><a href="./pages/04-prefetch-scroll.html#sec-4-4" style="color:var(--text-secondary);text-decoration:none;font-size:0.82rem;">▸ 4.4 NestedScrollingChild3 嵌套滑动协议与手势冲突治理</a></li>
+          </ul>
+          <a class="module-card-cta" href="./pages/04-prefetch-scroll.html" style="text-decoration:none;">
+            <span>进入独立精讲手册（4 大专题）</span>
+            <span>→</span>
+          </a>
+        </article>
+        <article class="module-card">
+          <div class="module-card-top">
+            <span class="module-card-num perf">MODULE 05</span>
+            <span class="module-weight">进阶内核 · ~13%</span>
+          </div>
+          <h3><a href="./pages/05-diff-animator-pool.html" style="color:inherit;text-decoration:none;">模块五：DiffUtil 算法、ItemAnimator 与共享缓存池</a></h3>
+          <p>图解 Myers 差分算法与 AsyncListDiffer，内置交互式 notify* 缓存冲击决策器，揭秘 DefaultItemAnimator 四阶段调度与白闪根因，落地 ViewPager2 跨 Tab 共享 RecycledViewPool。</p>
+          <div class="module-topics"><span class="topic-chip">Myers DiffUtil</span><span class="topic-chip">notify* 冲击决策器</span><span class="topic-chip">DefaultItemAnimator</span><span class="topic-chip">共享 Pool</span></div>
+          <ul style="list-style:none;padding:10px 12px;margin:0 0 14px;background:var(--bg-subtle);border-radius:8px;border:1px solid var(--border-color);">
+            <li style="margin-bottom:3px;"><a href="./pages/05-diff-animator-pool.html#sec-5-1" style="color:var(--text-secondary);text-decoration:none;font-size:0.82rem;">▸ 5.1 DiffUtil Myers 差分算法原理与大列表后台计算</a></li><li style="margin-bottom:3px;"><a href="./pages/05-diff-animator-pool.html#sec-5-2" style="color:var(--text-secondary);text-decoration:none;font-size:0.82rem;">▸ 5.2 notifyDataSetChanged() vs 精准局部刷新对四级缓存的影响</a></li><li style="margin-bottom:3px;"><a href="./pages/05-diff-animator-pool.html#sec-5-3" style="color:var(--text-secondary);text-decoration:none;font-size:0.82rem;">▸ 5.3 DefaultItemAnimator 四阶段动画源码与消除闪烁原理</a></li><li style="margin-bottom:3px;"><a href="./pages/05-diff-animator-pool.html#sec-5-4" style="color:var(--text-secondary);text-decoration:none;font-size:0.82rem;">▸ 5.4 ViewPager2 / 多 Tab 页面共享 RecycledViewPool 实战</a></li>
+          </ul>
+          <a class="module-card-cta" href="./pages/05-diff-animator-pool.html" style="text-decoration:none;">
+            <span>进入独立精讲手册（4 大专题）</span>
+            <span>→</span>
+          </a>
+        </article>
+        <article class="module-card">
+          <div class="module-card-top">
+            <span class="module-card-num perf">MODULE 06</span>
+            <span class="module-weight">调优与排障 · ~15%</span>
+          </div>
+          <h3><a href="./pages/06-perf-pitfalls.html" style="color:inherit;text-decoration:none;">模块六：120Hz 丝滑优化、线上 Top 18 踩坑与源码索引</a></h3>
+          <p>提供 4 维卡顿诊断决策树、setHasFixedSize(true) 失效真相、异步预创建与零分配规范、支持按症状筛选的线上高频踩坑 Top 18、20 个核心源码类断点索引与架构师高频 QA。</p>
+          <div class="module-topics"><span class="topic-chip">120Hz 调优</span><span class="topic-chip">setHasFixedSize</span><span class="topic-chip">Top 18 踩坑</span><span class="topic-chip">20 类断点索引</span></div>
+          <ul style="list-style:none;padding:10px 12px;margin:0 0 14px;background:var(--bg-subtle);border-radius:8px;border:1px solid var(--border-color);">
+            <li style="margin-bottom:3px;"><a href="./pages/06-perf-pitfalls.html#sec-6-1" style="color:var(--text-secondary);text-decoration:none;font-size:0.82rem;">▸ 6.1 120Hz (8.33ms/帧) 掉帧诊断决策树与核心开关源码真相</a></li><li style="margin-bottom:3px;"><a href="./pages/06-perf-pitfalls.html#sec-6-2" style="color:var(--text-secondary);text-decoration:none;font-size:0.82rem;">▸ 6.2 异步预创建与 onBindViewHolder 零对象分配规范</a></li><li style="margin-bottom:3px;"><a href="./pages/06-perf-pitfalls.html#sec-6-3" style="color:var(--text-secondary);text-decoration:none;font-size:0.82rem;">▸ 6.3 线上高频踩坑 Top 18（按症状多维筛选）</a></li><li style="margin-bottom:3px;"><a href="./pages/06-perf-pitfalls.html#sec-6-4" style="color:var(--text-secondary);text-decoration:none;font-size:0.82rem;">▸ 6.4 20 个核心源码类断点索引表 &amp; 架构师级高频 QA</a></li>
+          </ul>
+          <a class="module-card-cta" href="./pages/06-perf-pitfalls.html" style="text-decoration:none;">
+            <span>进入独立精讲手册（4 大专题）</span>
+            <span>→</span>
+          </a>
+        </article>
+      </section>
+
+      <div class="portal-section-head">
+        <h2>🧭 进阶学习路线推荐（新手 → 专家）</h2>
+        <span>按阶段系统吃透核心原理与线上实战</span>
+      </div>
+
+      <section class="roadmap-grid">
+        <div class="roadmap-card"><div class="roadmap-step">STAGE 01 · 架构与布局管线</div><h4>模块 01–02：插件化骨架与三步布局</h4><p>先吃透五大可插拔组件的职责边界、ListAdapter 局部刷新与 ConcatAdapter 模块化拼装，再深入 dispatchLayoutStep1/2/3 与 LinearLayoutManager.fill() 的按需测量与视口回收。</p></div><div class="roadmap-card"><div class="roadmap-step">STAGE 02 · 复用与滑动引擎</div><h4>模块 03–04：四级缓存与 GapWorker 预取</h4><p>全书最硬核的两篇：逐行打通 tryGetViewHolderForPositionByDeadline() 四级查询链路与 scrap/recycle 区分，再拆解 ViewFlinger 惯性滚动、GapWorker 帧间预取与 NestedScrolling3。</p></div><div class="roadmap-card"><div class="roadmap-step">STAGE 03 · 差分动画与 120Hz 排障</div><h4>模块 05–06：Myers 算法与线上 Top 18 排障</h4><p>掌握 DiffUtil Myers 算法、notify* 对四级缓存的真实冲击、DefaultItemAnimator 闪烁成因与共享 Pool 方案，最终通过 4 维诊断树与 Top 18 踩坑清单解决线上崩溃与掉帧。</p></div>
+      </section>
+
+      <footer class="manual-footer" style="margin-top:42px;">
+        <p><strong>Android RecyclerView 源码与性能优化详解</strong> · 零外部 CDN 依赖 · 本地离线双击 <code>index.html</code> 与 GitHub Pages 均完美运行</p>
+        <p>快捷操作：按 <code>⌘K</code> / <code>Ctrl+K</code> 跨全站 6 大模块秒搜源码类名与排障关键词。</p>
+      </footer>
+    </main>
+  </div>
+
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="全站搜索">
+    <div class="search-dialog">
+      <div class="search-input-wrap">
+        <span>🔍</span>
+        <input id="search-input" type="text" data-hint="输入源码类、缓存层级或踩坑关键词（如 tryGetViewHolder、GapWorker、mCachedViews、Inconsistency）..." placeholder="输入源码类、缓存层级或踩坑关键词（如 tryGetViewHolder、GapWorker、mCachedViews、Inconsistency）..." autocomplete="off" />
+        <button id="search-close" class="icon-btn" type="button" style="height:28px;padding:0 10px;font-size:0.78rem;">ESC</button>
+      </div>
+      <div id="search-results" class="search-results"></div>
+    </div>
+  </div>
+
+  <button id="back-to-top" type="button" aria-label="返回顶部" title="返回顶部">↑</button>
+
+  <script src="./assets/search-index.js"></script>
+  <script src="./assets/app.js"></script>
+</body>
+</html>
