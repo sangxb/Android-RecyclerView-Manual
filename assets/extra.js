@@ -1,7 +1,7 @@
 /* ==========================================================================
-   Android RecyclerView Technical Handbook — Interactive Simulators
-   1. 4-Level Cache Lookup & Hit Simulator (Module 03)
-   2. notify* Cache Impact Decider (Module 05)
+   Android RecyclerView Technical E-Book — Interactive Simulators
+   1. 4-Level Cache Lookup & Hit Simulator (Chapter 04)
+   2. notify* Cache Impact Decider (Chapter 07)
    ========================================================================== */
 (function () {
   "use strict";
@@ -13,7 +13,7 @@
       };
 
   // ========================================================================
-  // Widget 1: 4-Level Cache Lookup & Hit Simulator (Module 03)
+  // Widget 1: 4-Level Cache Lookup & Hit Simulator (Chapter 04)
   // ========================================================================
   function initCacheSimulator() {
     var root = document.getElementById("cache-sim-widget");
@@ -275,7 +275,7 @@
   }
 
   // ========================================================================
-  // Widget 2: notify* Cache Impact Decider (Module 05)
+  // Widget 2: notify* Cache Impact Decider (Chapter 07)
   // ========================================================================
   function initNotifyDecider() {
     var root = document.getElementById("notify-decider-widget");

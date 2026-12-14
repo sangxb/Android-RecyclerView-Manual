@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light" data-font="md">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="图解与 Git 同源的 Myers O((N+M)+D²) 最短编辑路径算法与 detectMoves 二次探测，剖析 AsyncListDiffer 后台差分切换与版本号防竞态源码，手把手落地 ListAdapter + 强类型 Payload 局部无闪烁刷新。" />
+  <title>第 2 章：DiffUtil Myers 差分算法、ListAdapter 与 Payload 局部无闪烁刷新 · RecyclerView 源码与调优电子书</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body data-base=".." data-book-id="android-recyclerview-manual" data-chapter-slug="02-diffutil-listadapter-payload.html" data-chapter-title="第 2 章：DiffUtil Myers 差分算法、ListAdapter 与 Payload 局部无闪烁刷新">
+  <div id="reading-progress" aria-hidden="true"></div>
+
+  <header class="top-header">
+    <div class="header-left">
+      <button id="menu-btn" class="menu-btn" aria-label="打开书目导航">☰</button>
+      <a class="brand" href="../index.html">
+        <span>RecyclerView 源码与调优电子书</span>
+        <span class="brand-badge">v2.0 · 10 章电子书</span>
+      </a>
+      <span class="header-chapter-pill">第 02 / 10 章 · DiffUtil与Payload</span>
+    </div>
+    <div class="header-right">
+      <button id="search-trigger" class="search-trigger" type="button" aria-label="全书搜索">
+        <span>🔍 <span class="search-text">全书搜索源码 / 踩坑...</span></span>
+        <span class="search-kbd">⌘K</span>
+      </button>
+      <button id="font-toggle" class="icon-btn" type="button" aria-label="调整字号">字号 A</button>
+      <button id="theme-toggle" class="icon-btn" type="button" aria-label="切换主题">🌙 暗黑</button>
+    </div>
+  </header>
+
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+
+  <div class="layout" id="top">
+    <aside id="sidebar" class="sidebar" aria-label="全书目录与本章大纲">
+      <div class="book-progress-bar">
+        <span>📚 阅读进度</span>
+        <strong id="book-progress-text" data-total="10">已读 0 / 10 章</strong>
+      </div>
+      <ul class="module-nav-list" style="margin-bottom:10px;padding-bottom:8px;"><li><a class="module-nav-link" href="../index.html"><span class="mod-num">📖</span><span>返回电子书封面与总目录</span></a></li></ul>
+      <details class="sidebar-part" open><summary>第一篇：插件化架构与数据驱动刷新</summary><ul><li data-track-slug="01-architecture-components.html"><a class="module-nav-link " href="./01-architecture-components.html"><span class="mod-num">01</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">五大组件与拼装</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="02-diffutil-listadapter-payload.html"><a class="module-nav-link current" href="./02-diffutil-listadapter-payload.html"><span class="mod-num">02</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">DiffUtil与Payload</span><span class="read-check" title="已阅读">✓</span></a></li></ul></details>
+      <details class="sidebar-part" open><summary>第二篇：布局管线、四级缓存与预取引擎深潜</summary><ul><li data-track-slug="03-three-step-layout-fill.html"><a class="module-nav-link " href="./03-three-step-layout-fill.html"><span class="mod-num">03</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">三步布局与填充</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="04-four-level-cache.html"><a class="module-nav-link " href="./04-four-level-cache.html"><span class="mod-num">04</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">四级缓存内核</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="05-decoration-touchhelper.html"><a class="module-nav-link " href="./05-decoration-touchhelper.html"><span class="mod-num">05</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">装饰器与拖拽</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="06-scroll-gapworker-prefetch.html"><a class="module-nav-link " href="./06-scroll-gapworker-prefetch.html"><span class="mod-num">06</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">滚动与跨帧预取</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="07-animator-notify-cache.html"><a class="module-nav-link " href="./07-animator-notify-cache.html"><span class="mod-num">07</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">动画与notify冲击</span><span class="read-check" title="已阅读">✓</span></a></li></ul></details>
+      <details class="sidebar-part" open><summary>第三篇：复杂列表架构、120Hz 调优与排障宝典</summary><ul><li data-track-slug="08-nested-pool-staggered.html"><a class="module-nav-link " href="./08-nested-pool-staggered.html"><span class="mod-num">08</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">共享池与瀑布流</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="09-120hz-perf-tuning.html"><a class="module-nav-link " href="./09-120hz-perf-tuning.html"><span class="mod-num">09</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">120Hz极限调优</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="10-jank-pitfalls-appendix.html"><a class="module-nav-link " href="./10-jank-pitfalls-appendix.html"><span class="mod-num">10</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">排障与源码索引</span><span class="read-check" title="已阅读">✓</span></a></li></ul></details>
+      <div class="sidebar-section-title" style="margin-top:12px;border-top:1px solid var(--border-color);padding-top:12px;">
+        <span>本章大纲</span>
+        <span>约 28 分钟</span>
+      </div>
+      <ul class="toc-list">
+        <li><a class="toc-link level-h2" href="#sec-2-1">2.1 DiffUtil Myers 差分算法原理与源码推演</a></li>
+        <li><a class="toc-link level-h3" href="#sec-2-1-source">DiffUtil.java 核心分治骨架源码精读</a></li>
+        <li><a class="toc-link level-h2" href="#sec-2-2">2.2 AsyncListDiffer 后台线程切换与防并发竞态源码</a></li>
+        <li><a class="toc-link level-h3" href="#sec-2-2-generation">核心亮点：mMaxScheduledGeneration 乐观锁防乱序覆盖</a></li>
+        <li><a class="toc-link level-h2" href="#sec-2-3">2.3 areItemsTheSame / areContentsTheSame 与 Payload 局部无闪烁刷新实战</a></li>
+        <li><a class="toc-link level-h3" href="#sec-2-3-code">完整生产级 Kotlin 实战：强类型 Payload + 多帧累积消费</a></li>
+        <li><a class="toc-link level-h2" href="#sec-2-4">2.4 超长列表差分调优与 AsyncDifferConfig 协程定制</a></li>
+      </ul>
+    </aside>
+
+    <main class="main-content">
+      <div class="content-container">
+        <div class="breadcrumb">
+          <a href="../index.html">📖 全书封面</a>
+          <span>/</span>
+          <span>第 02 章 · DiffUtil与Payload</span>
+          <span>·</span>
+          <span class="read-time-pill">预计阅读 28 分钟</span>
+        </div>
+
+        <section class="hero module-hero">
+          <div class="hero-tags">
+            <span class="hero-tag">第一篇 · 第 2 章</span>
+            <span class="hero-tag">AndroidX RecyclerView 1.3.2+</span><span class="hero-tag">Kotlin 实战 + Framework Java 源码</span>
+          </div>
+          <h1>第 2 章：DiffUtil Myers 差分算法、ListAdapter 与 Payload 局部无闪烁刷新</h1>
+          <p class="hero-desc">图解与 Git 同源的 Myers O((N+M)+D²) 最短编辑路径算法与 detectMoves 二次探测，剖析 AsyncListDiffer 后台差分切换与版本号防竞态源码，手把手落地 ListAdapter + 强类型 Payload 局部无闪烁刷新。</p>
+        </section>
+
+<div class="callout note">
+  <div class="callout-title">🎯 本章核心问题（带着问题读源码）</div>
+  <ol>
+    <li>为什么 <code>DiffUtil</code> 能在毫秒级算出两个列表的最小变更操作，而传统动态规划（LCS）在 1000 条数据上会直接卡死？Myers 算法的 <code>O((N+M) + D²)</code> 究竟是怎么来的？</li>
+    <li><code>AsyncListDiffer</code> 在子线程跑完差分后，如何防止“先提交的大列表后算完，反过来覆盖最新数据”的并发竞态问题？</li>
+    <li>为什么很多人写了 <code>ListAdapter.submitList(list)</code> 却发现界面纹丝不动，或者虽然动了依然整张卡片闪烁？</li>
+    <li><code>areItemsTheSame</code>、<code>areContentsTheSame</code> 与 <code>getChangePayload</code> 三者之间有怎样的短路调用顺序？同一帧内多次局部更新的 <code>payloads</code> 列表该如何安全消费？</li>
+  </ol>
+</div>
+
+<!-- ==================== SECTION 2.1 ==================== -->
+<section class="doc-section" id="sec-2-1">
+  <h2>2.1 DiffUtil Myers 差分算法原理与源码推演</h2>
+  <p>在现代声明式数据流（MVI / MVVM + <code>StateFlow</code>）驱动下，ViewModel 每次吐给 UI 层的都是一份全新的不可变 <code>List&lt;UiModel&gt;</code>。如果直接暴力调 <code>notifyDataSetChanged()</code>，不仅会丢失增删改动画，还会瞬间击穿四级缓存（详见第 7 章）。<code>DiffUtil</code> 解决的核心数学问题是：<strong>给定旧列表 $A$（长度 $N$）与新列表 $B$（长度 $M$），如何以最小代价计算出将其转换的最短编辑脚本（Shortest Edit Script, SES）？</strong></p>
+  <p>传统最长公共子序列（LCS）动态规划需要填充 $N \times M$ 的二维表，时间与空间复杂度高达 $O(N \times M)$；对于 2000 条数据就需要 400 万次比较。AndroidX <code>DiffUtil</code> 采用了与 <code>git diff</code> 同源的经典算法——<strong>Eugene W. Myers 线性空间双向差分算法</strong>，把复杂度降至 <strong>$O((N + M) + D^2)$</strong>（其中 $D$ 为实际发生增删的元素总数；绝大多数 UI 刷新 $D$ 极小，因此近似 $O(N)$ 线性！）。</p>
+
+  <div class="diagram-card">
+    <svg viewBox="0 0 920 390" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="DiffUtil Myers 差分算法编辑图与 Snake 对角线双向夹逼推演图">
+      <defs>
+        <marker id="ch2-arr-sky" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,1 L10,5 L0,9 z" fill="#38bdf8"/>
+        </marker>
+        <marker id="ch2-arr-em" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,1 L10,5 L0,9 z" fill="#34d399"/>
+        </marker>
+        <marker id="ch2-arr-amb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,1 L10,5 L0,9 z" fill="#fbbf24"/>
+        </marker>
+        <marker id="ch2-arr-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,1 L10,5 L0,9 z" fill="#f87171"/>
+        </marker>
+      </defs>
+
+      <!-- Left Panel: Myers Edit Graph -->
+      <rect x="16" y="14" width="430" height="362" rx="12" fill="#0f172a" stroke="#38bdf8" stroke-width="1.6"/>
+      <text x="34" y="38" fill="#38bdf8" font-size="13" font-weight="800">Myers 编辑图：旧列表 [A, B, C, D] → 新列表 [A, C, E, D]</text>
+
+      <!-- Axis Labels -->
+      <text x="98" y="64" text-anchor="middle" fill="#f87171" font-size="11.5" font-weight="700">A (0)</text>
+      <text x="178" y="64" text-anchor="middle" fill="#f87171" font-size="11.5" font-weight="700">B (1)</text>
+      <text x="258" y="64" text-anchor="middle" fill="#f87171" font-size="11.5" font-weight="700">C (2)</text>
+      <text x="338" y="64" text-anchor="middle" fill="#f87171" font-size="11.5" font-weight="700">D (3)</text>
+      <text x="398" y="64" fill="#94a3b8" font-size="10.5">→ 删除(x+1)</text>
+
+      <text x="42" y="114" text-anchor="middle" fill="#34d399" font-size="11.5" font-weight="700">A(0)</text>
+      <text x="42" y="174" text-anchor="middle" fill="#34d399" font-size="11.5" font-weight="700">C(1)</text>
+      <text x="42" y="234" text-anchor="middle" fill="#34d399" font-size="11.5" font-weight="700">E(2)</text>
+      <text x="42" y="294" text-anchor="middle" fill="#34d399" font-size="11.5" font-weight="700">D(3)</text>
+      <text x="42" y="346" text-anchor="middle" fill="#94a3b8" font-size="10">↓ 插入</text>
+
+      <!-- Grid Lines (5 cols: x=68,148,228,308,388; 5 rows: y=80,140,200,260,320) -->
+      <g stroke="#334155" stroke-width="1">
+        <line x1="68" y1="80" x2="388" y2="80"/>
+        <line x1="68" y1="140" x2="388" y2="140"/>
+        <line x1="68" y1="200" x2="388" y2="200"/>
+        <line x1="68" y1="260" x2="388" y2="260"/>
+        <line x1="68" y1="320" x2="388" y2="320"/>
+        <line x1="68" y1="80" x2="68" y2="320"/>
+        <line x1="148" y1="80" x2="148" y2="320"/>
+        <line x1="228" y1="80" x2="228" y2="320"/>
+        <line x1="308" y1="80" x2="308" y2="320"/>
+        <line x1="388" y1="80" x2="388" y2="320"/>
+      </g>
+
+      <!-- Matching Diagonals (Snakes): (0,0)-(1,1) A=A, (2,1)-(3,2) C=C, (3,3)-(4,4) D=D -->
+      <path d="M 68 80 L 144 137" stroke="#34d399" stroke-width="3" marker-end="url(#ch2-arr-em)"/>
+      <text x="122" y="102" fill="#6ee7b7" font-size="10" font-weight="700">Snake (0代价)</text>
+
+      <!-- Delete B: (1,1) -> (2,1) -->
+      <path d="M 148 140 L 222 140" stroke="#f87171" stroke-width="3" marker-end="url(#ch2-arr-red)"/>
+      <text x="188" y="132" text-anchor="middle" fill="#fca5a5" font-size="10" font-weight="700">删 B (d=1)</text>
+
+      <!-- Snake C=C: (2,1) -> (3,2) -->
+      <path d="M 228 140 L 304 197" stroke="#34d399" stroke-width="3" marker-end="url(#ch2-arr-em)"/>
+      <text x="282" y="162" fill="#6ee7b7" font-size="10" font-weight="700">C=C</text>
+
+      <!-- Insert E: (3,2) -> (3,3) -->
+      <path d="M 308 200 L 308 254" stroke="#fbbf24" stroke-width="3" marker-end="url(#ch2-arr-amb)"/>
+      <text x="348" y="232" text-anchor="middle" fill="#fde68a" font-size="10" font-weight="700">插 E (d=2)</text>
+
+      <!-- Snake D=D: (3,3) -> (4,4) -->
+      <path d="M 308 260 L 384 317" stroke="#34d399" stroke-width="3" marker-end="url(#ch2-arr-em)"/>
+      <text x="366" y="282" fill="#6ee7b7" font-size="10" font-weight="700">D=D</text>
+
+      <!-- Start & End Dots -->
+      <circle cx="68" cy="80" r="5" fill="#38bdf8"/>
+      <circle cx="388" cy="320" r="5" fill="#34d399"/>
+      <text x="228" y="356" text-anchor="middle" fill="#cbd5e1" font-size="11">最短路径 D=2：移除 B(pos=1) + 插入 E(pos=2)，A/C/D 零代价跳过</text>
+
+      <!-- Right Panel: 4-Stage Pipeline in DiffUtil.java -->
+      <rect x="464" y="14" width="440" height="362" rx="12" fill="#0f172a" stroke="#a78bfa" stroke-width="1.6"/>
+      <text x="482" y="38" fill="#c4b5fd" font-size="13" font-weight="800">DiffUtil.calculateDiff() 四阶段工程执行链路</text>
+
+      <!-- Stage 1 -->
+      <rect x="482" y="56" width="404" height="62" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5"/>
+      <text x="498" y="77" fill="#7dd3fc" font-size="12" font-weight="800">① 分治双向搜索 midPoint()（Linear-Space Myers）</text>
+      <text x="498" y="96" fill="#e2e8f0" font-size="10.5">维护前向/后向对角线数组 CenteredArray(k = x - y)，从左上与右下</text>
+      <text x="498" y="110" fill="#94a3b8" font-size="10.5">同步按 d=0,1,2... 扩张，交汇即切分子矩形，空间仅 O(N+M)！</text>
+
+      <path d="M 684 118 L 684 136" stroke="#38bdf8" stroke-width="2" marker-end="url(#ch2-arr-sky)"/>
+
+      <!-- Stage 2 -->
+      <rect x="482" y="136" width="404" height="62" rx="8" fill="#1e293b" stroke="#34d399" stroke-width="1.5"/>
+      <text x="498" y="157" fill="#6ee7b7" font-size="12" font-weight="800">② 生成对角线列表并校验内容变化（findMatchingItems）</text>
+      <text x="498" y="176" fill="#e2e8f0" font-size="10.5">沿所有 Snake 对角线回调 areContentsTheSame()：若相同标 NOT_CHANGED；</text>
+      <text x="498" y="190" fill="#94a3b8" font-size="10.5">若内容变化则标 CHANGED，供后续抽取 getChangePayload()！</text>
+
+      <path d="M 684 198 L 684 216" stroke="#34d399" stroke-width="2" marker-end="url(#ch2-arr-em)"/>
+
+      <!-- Stage 3 -->
+      <rect x="482" y="216" width="404" height="62" rx="8" fill="#1e293b" stroke="#fbbf24" stroke-width="1.5"/>
+      <text x="498" y="237" fill="#fde68a" font-size="12" font-weight="800">③ Move 二次探测（仅 detectMoves == true 时执行）</text>
+      <text x="498" y="256" fill="#e2e8f0" font-size="10.5">Myers 原生只懂“删+插”；DiffUtil 额外比对删/插集合，若某对满足</text>
+      <text x="498" y="270" fill="#fbbf24" font-size="10.5">areItemsTheSame 则升级为 MOVED（大列表无排序可关掉省 O(D²)）</text>
+
+      <path d="M 684 278 L 684 296" stroke="#fbbf24" stroke-width="2" marker-end="url(#ch2-arr-amb)"/>
+
+      <!-- Stage 4 -->
+      <rect x="482" y="296" width="404" height="62" rx="8" fill="#1e1b4b" stroke="#a78bfa" stroke-width="1.5"/>
+      <text x="498" y="317" fill="#c4b5fd" font-size="12" font-weight="800">④ BatchingListUpdateCallback 合并派发至 Adapter</text>
+      <text x="498" y="336" fill="#e2e8f0" font-size="10.5">将连续同类型操作（如连续插入 5 条）合并为单次 notifyItemRangeInserted，</text>
+      <text x="498" y="350" fill="#a78bfa" font-size="10.5">大幅减少 AdapterHelper 队列碎片与测量开销！</text>
+    </svg>
+    <div class="diagram-caption">图 2-1：DiffUtil Myers 双向线性空间差分算法编辑图与四阶段工程执行链路</div>
+  </div>
+
+  <h3 id="sec-2-1-source">DiffUtil.java 核心分治骨架源码精读</h3>
+  <p>AndroidX <code>DiffUtil</code> 之所以内存极低，是因为它采用了 Myers 论文里的<strong>分治线性空间变体（Divide-and-Conquer Linear Space）</strong>：不是把整个搜索历史存进二维表，而是用栈 <code>rangeStack</code> 不断找中点对角线 <code>Snake</code>，把大矩形一分为二递归求解：</p>
+  <div class="code-block">
+    <div class="code-header">
+      <div class="code-title"><span class="lang-pill lang-java">Java</span><span>androidx.recyclerview.widget.DiffUtil.java — calculateDiff() 分治主循环</span></div>
+      <button class="copy-btn" type="button">复制</button>
+    </div>
+    <pre><code data-lang="java">@NonNull
+public static DiffResult calculateDiff(@NonNull Callback cb, boolean detectMoves) {
+    final int oldSize = cb.getOldListSize();
+    final int newSize = cb.getNewListSize();
+
+    final List&lt;Diagonal&gt; diagonals = new ArrayList&lt;&gt;();
+    final List&lt;Range&gt; stack = new ArrayList&lt;&gt;();
+    stack.add(new Range(0, oldSize, 0, newSize));
+
+    final int max = (oldSize + newSize + 1) / 2;
+    // 前向/后向一维对角线数组，支持负下标 k = x - y，总空间严格为 O(N + M)
+    final CenteredArray forward = new CenteredArray(max * 2 + 1);
+    final CenteredArray backward = new CenteredArray(max * 2 + 1);
+    final List&lt;Range&gt; rangePool = new ArrayList&lt;&gt;(); // 对象池复用 Range，避免递归高频 GC
+
+    while (!stack.isEmpty()) {
+        final Range range = stack.remove(stack.size() - 1);
+        // 双向夹逼寻找当前矩形区间内的中点 Snake（最短编辑路径必经的公共对角线段）
+        final Snake snake = midPoint(range, cb, forward, backward);
+        if (snake != null) {
+            if (snake.diagonalSize() &gt; 0) {
+                diagonals.add(snake.toDiagonal());
+            }
+            // 将原区间拆分为“左上子矩形”与“右下子矩形”继续压栈分治
+            final Range left = rangePool.isEmpty() ? new Range() : rangePool.remove(rangePool.size() - 1);
+            left.oldListStart = range.oldListStart;
+            left.newListStart = range.newListStart;
+            left.oldListEnd = snake.startX;
+            left.newListEnd = snake.startY;
+            stack.add(left);
+
+            range.oldListStart = snake.endX;
+            range.newListStart = snake.endY;
+            stack.add(range);
+        } else {
+            rangePool.add(range);
+        }
+    }
+    Collections.sort(diagonals, DIAGONAL_COMPARATOR);
+    return new DiffResult(cb, diagonals, forward.backingData(), backward.backingData(), detectMoves);
+}</code></pre>
+  </div>
+</section>
+
+<!-- ==================== SECTION 2.2 ==================== -->
+<section class="doc-section" id="sec-2-2">
+  <h2>2.2 AsyncListDiffer 后台线程切换与防并发竞态源码</h2>
+  <p>虽然 Myers 算法极快，但当列表规模达到 500~2000 条或发生大幅排序变化时，单次 <code>calculateDiff()</code> 依然可能消耗 15~60ms——在 120Hz（8.33ms/帧）屏幕上直接构成严重掉帧！因此 <code>ListAdapter</code> 底层全权委托给 <code>AsyncListDiffer</code>，把耗时的差分运算搬到后台线程池，只把最终轻量的 <code>dispatchUpdatesTo()</code> 切回主线程。</p>
+
+  <h3 id="sec-2-2-generation">核心亮点：mMaxScheduledGeneration 乐观锁防乱序覆盖</h3>
+  <p>思考一个真实线上场景：用户连续快速输入搜索关键字，第 1ms 提交了包含 1000 条数据的 <code>listA</code>（后台需算 40ms），第 5ms 又提交了只有 3 条数据的 <code>listB</code>（后台仅算 1ms）。<code>listB</code> 先算完并刷新了 UI，35ms 后 <code>listA</code> 才慢悠悠算完——如果不加控制，旧的 <code>listA</code> 就会把最新的 <code>listB</code> 覆盖掉！看 <code>AsyncListDiffer.submitList()</code> 是如何用区区一个自增版本号 <code>runGeneration</code> 优雅化解的：</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <div class="code-title"><span class="lang-pill lang-java">Java</span><span>androidx.recyclerview.widget.AsyncListDiffer.java — 后台线程切换与 Generation 防竞态</span></div>
+      <button class="copy-btn" type="button">复制</button>
+    </div>
+    <pre><code data-lang="java">public void submitList(@Nullable final List&lt;T&gt; newList, @Nullable final Runnable commitCallback) {
+    // 1. 每次提交先在主线程原子递增版本号（作为本次异步任务的唯一代次凭证）
+    final int runGeneration = ++mMaxScheduledGeneration;
+
+    // 2. 【陷阱 1 源码现场！】如果传入的是同一个 List 对象引用，直接短路返回！什么都不做！
+    if (newList == mList) {
+        if (commitCallback != null) commitCallback.run();
+        return;
+    }
+
+    // 3. 快速通道：新列表为空 → 直接清空；旧列表为空 → 直接 RangeInserted（无需跑 Myers）
+    if (newList == null) {
+        int countRemoved = mList.size();
+        mList = null;
+        mReadOnlyList = Collections.emptyList();
+        mUpdateCallback.onRemoved(0, countRemoved);
+        return;
+    }
+    if (mList == null) {
+        mList = newList;
+        mReadOnlyList = Collections.unmodifiableList(newList);
+        mUpdateCallback.onInserted(0, newList.size());
+        return;
+    }
+
+    // 4. 丢到后台线程池（默认 2 核固定线程池）执行 Myers Diff
+    final List&lt;T&gt; oldList = mList;
+    mConfig.getBackgroundThreadExecutor().execute(() -&gt; {
+        final DiffUtil.DiffResult result = DiffUtil.calculateDiff(new DiffUtil.Callback() {
+            @Override public int getOldListSize() { return oldList.size(); }
+            @Override public int getNewListSize() { return newList.size(); }
+            @Override public boolean areItemsTheSame(int oldPos, int newPos) {
+                return mConfig.getDiffCallback().areItemsTheSame(oldList.get(oldPos), newList.get(newPos));
+            }
+            @Override public boolean areContentsTheSame(int oldPos, int newPos) {
+                return mConfig.getDiffCallback().areContentsTheSame(oldList.get(oldPos), newList.get(newPos));
+            }
+            @Override public Object getChangePayload(int oldPos, int newPos) {
+                return mConfig.getDiffCallback().getChangePayload(oldList.get(oldPos), newList.get(newPos));
+            }
+        });
+
+        // 5. 切回主线程（Handler.post）：核心代次校验！
+        mMainThreadExecutor.execute(() -&gt; {
+            // 只有当自己是“最新一次提交”时才允许落盘并派发 Diff！过期任务直接静默丢弃！
+            if (mMaxScheduledGeneration == runGeneration) {
+                latchList(newList, result, commitCallback);
+            }
+        });
+    });
+}</code></pre>
+  </div>
+
+  <div class="callout danger">
+    <div class="callout-title">🚨 使用 ListAdapter.submitList() 必防的 3 大隐形陷阱</div>
+    <ol>
+      <li><strong>同一 List 引用短路陷阱</strong>：<code>if (newList == mList) return;</code> —— 对原 <code>ArrayList</code> 做 <code>add/remove</code> 后再传进去，UI 彻底无响应！每次必须传入新集合快照（如 <code>items.toList()</code>）。</li>
+      <li><strong>浅拷贝可变对象陷阱</strong>：虽然外层换了新 List，但如果内部元素是可变 <code>var</code> 对象且你直接改了 <code>item.isLiked = true</code>，后台线程里 <code>oldList[i]</code> 和 <code>newList[i]</code> 指向堆中<strong>同一个对象</strong>，<code>oldItem == newItem</code> 永远返回 <code>true</code>，DiffUtil 判定内容未变！必须全链路使用不可变 <code>data class</code> + <code>copy()</code>。</li>
+      <li><strong>commitCallback 时机与滚动置顶</strong>：因为 <code>submitList()</code> 是异步的，紧跟在 <code>submitList(newList)</code> 下一行立刻调用 <code>recyclerView.scrollToPosition(0)</code> 往往会失效（此时新数据还没落盘）。务必把滚顶逻辑放进第二个参数 <code>commitCallback</code> 中：<code>adapter.submitList(newList) { rv.scrollToPosition(0) }</code>！</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ==================== SECTION 2.3 ==================== -->
+<section class="doc-section" id="sec-2-3">
+  <h2>2.3 areItemsTheSame / areContentsTheSame 与 Payload 局部无闪烁刷新实战</h2>
+  <p>正确实现 <code>DiffUtil.ItemCallback</code> 的三个方法，是达成“零闪烁 + 零多余绑定 + 零图片重载”的关键。它们之间存在严格的<strong>短路调用链</strong>：</p>
+  <ol>
+    <li><strong>第一关：<code>areItemsTheSame(oldItem, newItem)</code></strong> —— 判断二者是否代表<strong>同一个业务实体</strong>（通常比对唯一主键 <code>oldItem.id == newItem.id</code>）。若返回 <code>false</code>，直接视为“删旧增新”，<strong>绝不会</strong>再调用后面两个方法。</li>
+    <li><strong>第二关：<code>areContentsTheSame(oldItem, newItem)</code></strong> —— 仅当第一关返回 <code>true</code> 时调用，判断展示给用户的 UI 字段是否完全一致（不可变 <code>data class</code> 直接 <code>oldItem == newItem</code> 即可，切忌把不参与 UI 渲染的调试时间戳放进参与 <code>equals</code> 的属性中）。若返回 <code>true</code>，表示该卡片纹丝不动，<strong>零回调、零刷新</strong>。</li>
+    <li><strong>第三关：<code>getChangePayload(oldItem, newItem)</code></strong> —— 仅当第一关 <code>true</code> 且第二关 <code>false</code> 时调用！返回一个非空增量载荷对象（如只包含新点赞数的 <code>FeedPayload.LikeChanged</code>），触发 3 参数 <code>onBindViewHolder(holder, pos, payloads)</code> 精准刷新局部子 View，同时自动让 <code>DefaultItemAnimator</code> 走原地复用通道，彻底消除双 ViewHolder 白闪！</li>
+  </ol>
+
+  <h3 id="sec-2-3-code">完整生产级 Kotlin 实战：强类型 Payload + 多帧累积消费</h3>
+  <div class="code-block">
+    <div class="code-header">
+      <div class="code-title"><span class="lang-pill lang-kotlin">Kotlin</span><span>FeedListAdapter.kt — ListAdapter + DiffUtil + 强类型 Payload 局部无闪烁标准模板</span></div>
+      <button class="copy-btn" type="button">复制</button>
+    </div>
+    <pre><code data-lang="kotlin">package com.example.feed.ui
+
+import android.view.LayoutInflater
+import android.view.ViewGroup
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
+import androidx.recyclerview.widget.RecyclerView
+import com.example.feed.databinding.ItemFeedCardBinding
+
+// 1. 严格不可变 UI Model：所有字段 val，变更一律走 copy()
+data class FeedItem(
+    val id: Long,
+    val title: String,
+    val coverUrl: String,
+    val likeCount: Int,
+    val isLiked: Boolean,
+    val downloadProgress: Int = 0
+)
+
+// 2. 强类型增量载荷（比传字符串/Bundle 更安全、无拆箱开销）
+sealed interface FeedPayload {
+    data class LikeChanged(val likeCount: Int, val isLiked: Boolean) : FeedPayload
+    data class TitleChanged(val title: String) : FeedPayload
+    data class ProgressChanged(val progress: Int) : FeedPayload
+}
+
+class FeedListAdapter(
+    private val onItemClick: (FeedItem) -&gt; Unit,
+    private val onLikeClick: (FeedItem) -&gt; Unit
+) : ListAdapter&lt;FeedItem, FeedListAdapter.FeedViewHolder&gt;(FeedDiffCallback) {
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): FeedViewHolder {
+        val binding = ItemFeedCardBinding.inflate(
+            LayoutInflater.from(parent.context), parent, false
+        )
+        return FeedViewHolder(binding, onItemClick, onLikeClick)
+    }
+
+    // 全量绑定：初次上屏或 L4 池复用换绑全新条目时触发
+    override fun onBindViewHolder(holder: FeedViewHolder, position: Int) {
+        holder.bindFull(getItem(position))
+    }
+
+    // 局部增量绑定：payloads 非空时跳过大图重载，仅刷新变化子视图
+    override fun onBindViewHolder(
+        holder: FeedViewHolder,
+        position: Int,
+        payloads: MutableList&lt;Any&gt;
+    ) {
+        if (payloads.isEmpty()) {
+            super.onBindViewHolder(holder, position, payloads)
+            return
+        }
+        // 【关键细节】若同一帧内连续触发多次 notifyItemChanged(pos, payload)，
+        // payloads 会按顺序累积多个元素，必须全部遍历消费，严禁只取 payloads[0]！
+        payloads.forEach { entry -&gt;
+            when (entry) {
+                is FeedPayload -&gt; holder.applyPayload(entry)
+                is List&lt;*&gt; -&gt; entry.filterIsInstance&lt;FeedPayload&gt;().forEach { holder.applyPayload(it) }
+            }
+        }
+    }
+
+    inner class FeedViewHolder(
+        private val binding: ItemFeedCardBinding,
+        onItemClick: (FeedItem) -&gt; Unit,
+        onLikeClick: (FeedItem) -&gt; Unit
+    ) : RecyclerView.ViewHolder(binding.root) {
+
+        init {
+            // 监听器放 init，实现 onBindViewHolder 零对象分配
+            binding.root.setOnClickListener {
+                val pos = bindingAdapterPosition
+                if (pos != RecyclerView.NO_POSITION) onItemClick(getItem(pos))
+            }
+            binding.btnLike.setOnClickListener {
+                val pos = bindingAdapterPosition
+                if (pos != RecyclerView.NO_POSITION) onLikeClick(getItem(pos))
+            }
+        }
+
+        fun bindFull(item: FeedItem) {
+            bindTitle(item.title)
+            bindLike(item.likeCount, item.isLiked)
+            bindProgress(item.downloadProgress)
+            // 图片加载只发生在全量绑定，局部点赞/进度条跳动绝不重刷图片
+            binding.ivCover.tag = item.coverUrl
+        }
+
+        fun applyPayload(payload: FeedPayload) = when (payload) {
+            is FeedPayload.LikeChanged -&gt; bindLike(payload.likeCount, payload.isLiked)
+            is FeedPayload.TitleChanged -&gt; bindTitle(payload.title)
+            is FeedPayload.ProgressChanged -&gt; bindProgress(payload.progress)
+        }
+
+        private fun bindTitle(title: String) {
+            binding.tvTitle.text = title
+        }
+
+        private fun bindLike(likeCount: Int, isLiked: Boolean) {
+            binding.tvLikeCount.text = likeCount.toString()
+            binding.btnLike.isSelected = isLiked
+        }
+
+        private fun bindProgress(progress: Int) {
+            binding.progressBar.progress = progress
+        }
+    }
+
+    companion object FeedDiffCallback : DiffUtil.ItemCallback&lt;FeedItem&gt;() {
+        override fun areItemsTheSame(oldItem: FeedItem, newItem: FeedItem): Boolean =
+            oldItem.id == newItem.id
+
+        override fun areContentsTheSame(oldItem: FeedItem, newItem: FeedItem): Boolean =
+            oldItem == newItem
+
+        override fun getChangePayload(oldItem: FeedItem, newItem: FeedItem): Any? {
+            // 封面 URL 变了属于视觉重变更，直接返回 null 走全量绑定
+            if (oldItem.coverUrl != newItem.coverUrl) return null
+            val diffs = ArrayList&lt;FeedPayload&gt;(3)
+            if (oldItem.isLiked != newItem.isLiked || oldItem.likeCount != newItem.likeCount) {
+                diffs += FeedPayload.LikeChanged(newItem.likeCount, newItem.isLiked)
+            }
+            if (oldItem.title != newItem.title) {
+                diffs += FeedPayload.TitleChanged(newItem.title)
+            }
+            if (oldItem.downloadProgress != newItem.downloadProgress) {
+                diffs += FeedPayload.ProgressChanged(newItem.downloadProgress)
+            }
+            return diffs.takeIf { it.isNotEmpty() }
+        }
+    }
+}</code></pre>
+  </div>
+</section>
+
+<!-- ==================== SECTION 2.4 ==================== -->
+<section class="doc-section" id="sec-2-4">
+  <h2>2.4 超长列表差分调优与 AsyncDifferConfig 协程定制</h2>
+  <p>当业务场景涉及上千条金融行情、IM 消息或离线文件列表时，除了使用 <code>ListAdapter</code>，还应掌握以下两项高阶调优手段：</p>
+  <ul>
+    <li><strong>按需关闭 <code>detectMoves</code></strong>：<code>ListAdapter</code> 内部默认 <code>detectMoves = true</code>。如果你的列表超过 1000 条且业务形态主要是“尾部追加分页 / 顶部插新 / 单条状态变化”，几乎不发生大范围跨位重排，手动在 <code>Dispatchers.Default</code> 协程中调用 <code>DiffUtil.calculateDiff(cb, detectMoves = false)</code>，可彻底规避 <code>findMatchingItem()</code> 的 $O(D^2)$ 二次扫描开销，实测千条乱序变更耗时可下降 60% 以上。</li>
+    <li><strong>自定义 <code>AsyncDifferConfig</code> 统一复用协程线程池</strong>：<code>AsyncDifferConfig.Builder</code> 默认内部新建一个全局静态 2 线程 <code>Executors.newFixedThreadPool(2)</code>。如果你的 App 已经使用 Kotlin Coroutines <code>Dispatchers.Default</code> 管理 CPU 密集型计算，可以直接把 <code>Dispatchers.Default.asExecutor()</code> 注入 <code>AsyncDifferConfig</code>，避免额外维护冗余线程池并获得更好的多核调度亲和性：</li>
+  </ul>
+
+  <div class="code-block">
+    <div class="code-header">
+      <div class="code-title"><span class="lang-pill lang-kotlin">Kotlin</span><span>CustomDifferAdapter.kt — 复用 Coroutines Dispatchers.Default 线程池</span></div>
+      <button class="copy-btn" type="button">复制</button>
+    </div>
+    <pre><code data-lang="kotlin">val differConfig = AsyncDifferConfig.Builder(FeedDiffCallback)
+    .setBackgroundThreadExecutor(Dispatchers.Default.asExecutor())
+    .build()
+
+class HighPerfFeedAdapter : ListAdapter&lt;FeedItem, FeedViewHolder&gt;(differConfig) {
+    // 共享应用级 CPU 调度池，减少多余线程上下文切换
+}</code></pre>
+  </div>
+</section>
+
+<div class="callout tip">
+  <div class="callout-title">✅ 本章核心速记 / 实践检查清单</div>
+  <ul>
+    <li><strong>算法心智模型</strong>：Myers 差分按编辑步数 $D$ 扩张，沿相同元素斜对角（Snake）零代价滑行，复杂度 $O((N+M)+D^2)$；超长列表无跨位排序时设 <code>detectMoves = false</code>。</li>
+    <li><strong>异步防竞态</strong>：严禁在主线程直接跑大列表 <code>calculateDiff()</code>；<code>AsyncListDiffer</code> 用 <code>mMaxScheduledGeneration</code> 丢弃过期结果，滚顶逻辑务必写在 <code>submitList(list) { ... }</code> 回调里。</li>
+    <li><strong>不可变铁律</strong>：<code>submitList()</code> 每次传新 List 副本，元素用 <code>data class.copy()</code>，绝不在原对象原地修改字段。</li>
+    <li><strong>Payload 规范</strong>：实现 <code>getChangePayload()</code> + 3 参数 <code>onBindViewHolder</code>，遍历消费完整 <code>payloads</code> 列表，一举消除双 ViewHolder 闪烁与图片重载。</li>
+  </ul>
+</div>
+
+
+        <nav class="page-pager" aria-label="章节翻页">
+  <a class="pager-card" href="./01-architecture-components.html"><span class="pager-label">← 上一章</span><span class="pager-title">第 1 章：RecyclerView 五大插件化组件架构、ConcatAdapter 与 SnapHelper</span></a>
+  <a class="pager-card next" href="./03-three-step-layout-fill.html"><span class="pager-label">下一章 →</span><span class="pager-title">第 3 章：三步预测布局（dispatchLayoutStep1/2/3）与按需填充引擎</span></a>
+</nav>
+
+        <footer class="manual-footer">
+          <p><strong>Android RecyclerView 内核源码与 120Hz 性能优化电子书</strong> · <a href="../index.html" style="color:var(--accent);text-decoration:none;font-weight:700;">返回电子书封面与总目录</a></p>
+          <p>按 <code>⌘K</code> / <code>Ctrl+K</code> 可跨全书 10 章实时检索源码类名、架构图与踩坑点。</p>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="全书搜索">
+    <div class="search-dialog">
+      <div class="search-input-wrap">
+        <span>🔍</span>
+        <input id="search-input" type="text" data-hint="跨全书 10 章实时检索（如 tryGetViewHolder、GapWorker、Myers、StickyHeader、Inconsistency）..." placeholder="跨全书 10 章实时检索（如 tryGetViewHolder、GapWorker、Myers、StickyHeader、Inconsistency）..." autocomplete="off" />
+        <button id="search-close" class="icon-btn" type="button" style="height:28px;padding:0 10px;font-size:0.78rem;">ESC</button>
+      </div>
+      <div id="search-results" class="search-results"></div>
+    </div>
+  </div>
+
+  <button id="back-to-top" type="button" aria-label="返回顶部" title="返回顶部">↑</button>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/app.js"></script>
+  <script src="../assets/extra.js"></script>
+</body>
+</html>

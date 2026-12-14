@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light" data-font="md">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="时间轴图解 DefaultItemAnimator Remove→Move/Change→Add 四阶段编排，源码揭秘 supportsChangeAnimations = false 消除双 VH 白闪真相，解剖 notifyDataSetChanged 击穿 L1/L2 的惨烈过程与 hasStableIds 救赎边界，内置交互式 notify* 缓存冲击对比器。" />
+  <title>第 7 章：DefaultItemAnimator 四阶段动画引擎与 notify 缓存影响分析 · RecyclerView 源码与调优电子书</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body data-base=".." data-book-id="android-recyclerview-manual" data-chapter-slug="07-animator-notify-cache.html" data-chapter-title="第 7 章：DefaultItemAnimator 四阶段动画引擎与 notify 缓存影响分析">
+  <div id="reading-progress" aria-hidden="true"></div>
+
+  <header class="top-header">
+    <div class="header-left">
+      <button id="menu-btn" class="menu-btn" aria-label="打开书目导航">☰</button>
+      <a class="brand" href="../index.html">
+        <span>RecyclerView 源码与调优电子书</span>
+        <span class="brand-badge">v2.0 · 10 章电子书</span>
+      </a>
+      <span class="header-chapter-pill">第 07 / 10 章 · 动画与notify冲击</span>
+    </div>
+    <div class="header-right">
+      <button id="search-trigger" class="search-trigger" type="button" aria-label="全书搜索">
+        <span>🔍 <span class="search-text">全书搜索源码 / 踩坑...</span></span>
+        <span class="search-kbd">⌘K</span>
+      </button>
+      <button id="font-toggle" class="icon-btn" type="button" aria-label="调整字号">字号 A</button>
+      <button id="theme-toggle" class="icon-btn" type="button" aria-label="切换主题">🌙 暗黑</button>
+    </div>
+  </header>
+
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+
+  <div class="layout" id="top">
+    <aside id="sidebar" class="sidebar" aria-label="全书目录与本章大纲">
+      <div class="book-progress-bar">
+        <span>📚 阅读进度</span>
+        <strong id="book-progress-text" data-total="10">已读 0 / 10 章</strong>
+      </div>
+      <ul class="module-nav-list" style="margin-bottom:10px;padding-bottom:8px;"><li><a class="module-nav-link" href="../index.html"><span class="mod-num">📖</span><span>返回电子书封面与总目录</span></a></li></ul>
+      <details class="sidebar-part" open><summary>第一篇：插件化架构与数据驱动刷新</summary><ul><li data-track-slug="01-architecture-components.html"><a class="module-nav-link " href="./01-architecture-components.html"><span class="mod-num">01</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">五大组件与拼装</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="02-diffutil-listadapter-payload.html"><a class="module-nav-link " href="./02-diffutil-listadapter-payload.html"><span class="mod-num">02</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">DiffUtil与Payload</span><span class="read-check" title="已阅读">✓</span></a></li></ul></details>
+      <details class="sidebar-part" open><summary>第二篇：布局管线、四级缓存与预取引擎深潜</summary><ul><li data-track-slug="03-three-step-layout-fill.html"><a class="module-nav-link " href="./03-three-step-layout-fill.html"><span class="mod-num">03</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">三步布局与填充</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="04-four-level-cache.html"><a class="module-nav-link " href="./04-four-level-cache.html"><span class="mod-num">04</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">四级缓存内核</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="05-decoration-touchhelper.html"><a class="module-nav-link " href="./05-decoration-touchhelper.html"><span class="mod-num">05</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">装饰器与拖拽</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="06-scroll-gapworker-prefetch.html"><a class="module-nav-link " href="./06-scroll-gapworker-prefetch.html"><span class="mod-num">06</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">滚动与跨帧预取</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="07-animator-notify-cache.html"><a class="module-nav-link current" href="./07-animator-notify-cache.html"><span class="mod-num">07</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">动画与notify冲击</span><span class="read-check" title="已阅读">✓</span></a></li></ul></details>
+      <details class="sidebar-part" open><summary>第三篇：复杂列表架构、120Hz 调优与排障宝典</summary><ul><li data-track-slug="08-nested-pool-staggered.html"><a class="module-nav-link " href="./08-nested-pool-staggered.html"><span class="mod-num">08</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">共享池与瀑布流</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="09-120hz-perf-tuning.html"><a class="module-nav-link " href="./09-120hz-perf-tuning.html"><span class="mod-num">09</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">120Hz极限调优</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="10-jank-pitfalls-appendix.html"><a class="module-nav-link " href="./10-jank-pitfalls-appendix.html"><span class="mod-num">10</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">排障与源码索引</span><span class="read-check" title="已阅读">✓</span></a></li></ul></details>
+      <div class="sidebar-section-title" style="margin-top:12px;border-top:1px solid var(--border-color);padding-top:12px;">
+        <span>本章大纲</span>
+        <span>约 15 分钟</span>
+      </div>
+      <ul class="toc-list">
+        <li><a class="toc-link level-h2" href="#sec-7-1">7.1 DefaultItemAnimator 四阶段动画引擎时间轴与源码剖析</a></li>
+        <li><a class="toc-link level-h2" href="#sec-7-2">7.2 源码真相：supportsChangeAnimations = false 如何根治刷新白闪？</a></li>
+        <li><a class="toc-link level-h2" href="#sec-7-3">7.3 notifyDataSetChanged() 摧毁四级缓存源码现场与 hasStableIds 救赎</a></li>
+        <li><a class="toc-link level-h3" href="#sec-7-3-stable-ids">hasStableIds = true 的止损边界</a></li>
+        <li><a class="toc-link level-h2" href="#sec-7-4">7.4 交互实验台：notify* 刷新方式对四级缓存冲击对比器</a></li>
+      </ul>
+    </aside>
+
+    <main class="main-content">
+      <div class="content-container">
+        <div class="breadcrumb">
+          <a href="../index.html">📖 全书封面</a>
+          <span>/</span>
+          <span>第 07 章 · 动画与notify冲击</span>
+          <span>·</span>
+          <span class="read-time-pill">预计阅读 15 分钟</span>
+        </div>
+
+        <section class="hero module-hero">
+          <div class="hero-tags">
+            <span class="hero-tag">第二篇 · 第 7 章</span>
+            <span class="hero-tag">AndroidX RecyclerView 1.3.2+</span><span class="hero-tag">Kotlin 实战 + Framework Java 源码</span>
+          </div>
+          <h1>第 7 章：DefaultItemAnimator 四阶段动画引擎与 notify 缓存影响分析</h1>
+          <p class="hero-desc">时间轴图解 DefaultItemAnimator Remove→Move/Change→Add 四阶段编排，源码揭秘 supportsChangeAnimations = false 消除双 VH 白闪真相，解剖 notifyDataSetChanged 击穿 L1/L2 的惨烈过程与 hasStableIds 救赎边界，内置交互式 notify* 缓存冲击对比器。</p>
+        </section>
+
+<div class="callout note">
+  <div class="callout-title">🎯 本章核心问题（带着问题读源码）</div>
+  <ol>
+    <li><code>DefaultItemAnimator</code> 如何在单帧内编排 Remove、Move、Change、Add 四类动画的串并行顺序？被删项的 ViewHolder 究竟在何时才真正归还 L4 <code>RecycledViewPool</code>？</li>
+    <li>为什么仅调用一行普通的 <code>notifyItemChanged(pos)</code>（不传 Payload）会导致整张卡片剧烈白闪？<code>supportsChangeAnimations = false</code> 在源码哪一行扭转了命运？</li>
+    <li>为什么代码评审看到无脑写 <code>notifyDataSetChanged()</code> 会立刻打回？在未开启 <code>hasStableIds</code> 且一屏 10 张卡片时，它会如何击穿 L1、L2 和默认上限为 5 的 L4 Pool？</li>
+    <li>开启 <code>setHasStableIds(true)</code> 能在多大程度上拯救 <code>notifyDataSetChanged()</code>？它依然无法解决哪两大性能痛点？</li>
+  </ol>
+</div>
+
+<!-- ==================== SECTION 7.1 ==================== -->
+<section class="doc-section" id="sec-7-1">
+  <h2>7.1 DefaultItemAnimator 四阶段动画引擎时间轴与源码剖析</h2>
+  <p>在第 3 章的 <code>dispatchLayoutStep3()</code> 末尾，<code>ViewInfoStore</code> 已经将本轮数据变化产生的动画指令精准分发进了 <code>DefaultItemAnimator</code> 的四大待执行队列：<code>mPendingRemovals</code>、<code>mPendingMoves</code>、<code>mPendingChanges</code> 与 <code>mPendingAdditions</code>。紧接着下一帧 VSYNC 到来时，<code>runPendingAnimations()</code> 会按严格的<strong>四阶段串并行时间轴</strong>调度硬件加速的 <code>ViewPropertyAnimator</code>。</p>
+
+  <div class="diagram-card">
+    <svg viewBox="0 0 920 318" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="DefaultItemAnimator 四阶段串并行调度时间轴与隐身 ViewHolder 回收图">
+      <defs>
+        <marker id="ch7-arr-sky" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,1 L10,5 L0,9 z" fill="#38bdf8"/>
+        </marker>
+        <marker id="ch7-arr-amb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,1 L10,5 L0,9 z" fill="#fbbf24"/>
+        </marker>
+        <marker id="ch7-arr-em" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,1 L10,5 L0,9 z" fill="#34d399"/>
+        </marker>
+      </defs>
+
+      <!-- Dark backdrop -->
+      <rect x="14" y="10" width="892" height="298" rx="12" fill="#0f172a" stroke="#334155" stroke-width="1.4"/>
+
+      <!-- Axis -->
+      <line x1="36" y1="46" x2="884" y2="46" stroke="#64748b" stroke-width="2" marker-end="url(#ch7-arr-sky)"/>
+      <text x="36" y="34" fill="#94a3b8" font-size="11" font-family="monospace">t = 0ms (runPendingAnimations)</text>
+      <text x="275" y="34" fill="#f87171" font-size="11" font-family="monospace">t = 120ms (Remove 结束)</text>
+      <text x="615" y="34" fill="#fbbf24" font-size="11" font-family="monospace">t = 370ms (Move/Change 结束)</text>
+      <text x="884" y="34" text-anchor="end" fill="#34d399" font-size="11" font-family="monospace">t = 490ms</text>
+
+      <!-- Stage 1: Remove -->
+      <rect x="36" y="68" width="230" height="72" rx="9" fill="#450a0a" stroke="#f87171" stroke-width="2"/>
+      <text x="151" y="92" text-anchor="middle" fill="#fecaca" font-size="13" font-weight="800">阶段 1：Remove 淡出</text>
+      <text x="151" y="111" text-anchor="middle" fill="#fca5a5" font-size="11" font-family="monospace">alpha: 1.0 → 0.0 (默认 120ms)</text>
+      <text x="151" y="128" text-anchor="middle" fill="#e2e8f0" font-size="10.5">队列：mPendingRemovals 立即开播</text>
+
+      <!-- Stage 2 & 3 Parallel: Move + Change -->
+      <rect x="282" y="68" width="326" height="72" rx="9" fill="#1e3a5f" stroke="#38bdf8" stroke-width="2"/>
+      <text x="445" y="92" text-anchor="middle" fill="#e0f2fe" font-size="13" font-weight="800">阶段 2：Move 位移 (并行)</text>
+      <text x="445" y="111" text-anchor="middle" fill="#7dd3fc" font-size="11" font-family="monospace">translationX/Y → 0 (默认 250ms)</text>
+      <text x="445" y="128" text-anchor="middle" fill="#cbd5e1" font-size="10.5">延迟 = removeDuration；平滑补位</text>
+
+      <rect x="282" y="154" width="326" height="76" rx="9" fill="#451a03" stroke="#fbbf24" stroke-width="2"/>
+      <text x="445" y="178" text-anchor="middle" fill="#fef3c7" font-size="13" font-weight="800">阶段 3：Change 交叉渐变 (并行)</text>
+      <text x="445" y="197" text-anchor="middle" fill="#fde68a" font-size="11" font-family="monospace">oldVH alpha→0 + newVH alpha→1 (250ms)</text>
+      <text x="445" y="215" text-anchor="middle" fill="#fbbf24" font-size="10.5">⚠ 双 VH 叠加半透明正是白闪元凶！</text>
+
+      <!-- Stage 4: Add -->
+      <rect x="624" y="68" width="260" height="72" rx="9" fill="#064e3b" stroke="#34d399" stroke-width="2"/>
+      <text x="754" y="92" text-anchor="middle" fill="#d1fae5" font-size="13" font-weight="800">阶段 4：Add 淡入</text>
+      <text x="754" y="111" text-anchor="middle" fill="#6ee7b7" font-size="11" font-family="monospace">alpha: 0.0 → 1.0 (默认 120ms)</text>
+      <text x="754" y="128" text-anchor="middle" fill="#a7f3d0" font-size="10.5">延迟 = remove + max(move, change)</text>
+
+      <!-- Arrows -->
+      <path d="M 266 104 L 282 104" stroke="#38bdf8" stroke-width="2" marker-end="url(#ch7-arr-sky)"/>
+      <path d="M 266 120 L 282 186" stroke="#fbbf24" stroke-width="2" marker-end="url(#ch7-arr-amb)"/>
+      <path d="M 608 104 L 624 104" stroke="#34d399" stroke-width="2" marker-end="url(#ch7-arr-em)"/>
+
+      <!-- Bottom Callback Box -->
+      <rect x="36" y="246" width="848" height="48" rx="8" fill="#1e293b" stroke="#475569" stroke-width="1.4"/>
+      <text x="460" y="267" text-anchor="middle" fill="#e2e8f0" font-size="11.5" font-weight="700">每段动画结束 → dispatchAnimationFinished(holder) → ItemAnimatorRestoreListener</text>
+      <text x="460" y="284" text-anchor="middle" fill="#94a3b8" font-size="10.5">此时才把处于 ChildHelper.mHiddenViews 中的旧 VH 真正移除并归还 L4 RecycledViewPool，恢复 isRecyclable 计数！</text>
+    </svg>
+    <div class="diagram-caption">图 7-1：DefaultItemAnimator 四阶段串并行调度时间轴与隐身 ViewHolder 最终回收时机</div>
+  </div>
+
+  <p>这种“<strong>先删腾位置 → 再移/改补位 → 最后新项淡入</strong>”的编排在视觉上极其克制自然：如果本轮没有任何删除（<code>removalsPending == false</code>），阶段 2/3 会直接 0ms 延迟启动；每段动画播完回调 <code>dispatchAnimationFinished(holder)</code> 时，框架才会通过 <code>ItemAnimatorRestoreListener</code> 把正在淡出的旧 ViewHolder 从 <code>mHiddenViews</code> 真正移出并回收进 L4 <code>RecycledViewPool</code>。</p>
+</section>
+
+<!-- ==================== SECTION 7.2 ==================== -->
+<section class="doc-section" id="sec-7-2">
+  <h2>7.2 源码真相：supportsChangeAnimations = false 如何根治刷新白闪？</h2>
+  <p>当你调用不带 Payload 的 <code>adapter.notifyItemChanged(pos)</code> 时，用户往往会看到整张卡片（尤其是高清图片或文字）剧烈“白闪”一下。答案藏在 <code>SimpleItemAnimator</code> 与 <code>DefaultItemAnimator</code> 的 <code>canReuseUpdatedViewHolder()</code> 源码里：</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <div class="code-title"><span class="lang-pill lang-java">Java</span><span>SimpleItemAnimator.java &amp; DefaultItemAnimator.java — 原地复用判定源码</span></div>
+      <button class="copy-btn" type="button">复制</button>
+    </div>
+    <pre><code data-lang="java">// SimpleItemAnimator.java：
+@Override
+public boolean canReuseUpdatedViewHolder(@NonNull RecyclerView.ViewHolder viewHolder) {
+    // 只有当 supportsChangeAnimations 为 false，才允许无条件原地复用同一个 ViewHolder！
+    return !mSupportsChangeAnimations || viewHolder.isInvalid();
+}
+
+// DefaultItemAnimator.java 覆写了带 payloads 参数的重载：
+@Override
+public boolean canReuseUpdatedViewHolder(@NonNull RecyclerView.ViewHolder viewHolder,
+        @NonNull List&lt;Object&gt; payloads) {
+    // 只要 payloads 非空（哪怕塞入一个轻量枚举），立即返回 true 走原地复用通道！
+    return !payloads.isEmpty() || super.canReuseUpdatedViewHolder(viewHolder, payloads);
+}</code></pre>
+  </div>
+
+  <p>把这 10 行源码与第 4 章的 <code>scrapView()</code> 连起来，全链路瞬间豁然开朗：</p>
+  <ul>
+    <li><strong>白闪路径（无 Payload 且默认 <code>supportsChangeAnimations = true</code>）</strong>：<code>canReuseUpdatedViewHolder()</code> 返回 <code>false</code> → <code>scrapView()</code> 把旧 VH 打入 <code>mChangedScrap</code> → Post-Layout 刻意绕开 <code>mChangedScrap</code>，从 L4 Pool 另取（或新建）<strong>第二个 VH</strong> 绑定新数据 → Step 3 驱动“旧 VH <code>alpha 1→0</code> + 新 VH <code>alpha 0→1</code>”交叉渐变！两张卡片在 t=125ms 时均为 0.5 半透明，底色直接透出来就是肉眼看到的<strong>刺眼白闪</strong>，同时还白白消耗了一次额外的 ViewHolder 绑定与图片重绘！</li>
+    <li><strong>双保险根治方案（强烈建议同时落地）</strong>：
+      <ol>
+        <li><strong>局部刷新必传 Payload</strong>：实现第 2 章的 <code>getChangePayload()</code>，既走原地复用又跳过无关子 View 绑定。</li>
+        <li><strong>全局关闭 Change 交叉动画</strong>：在初始化 <code>RecyclerView</code> 时统一加上 <code>(recyclerView.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false</code> —— 这样既保留了增/删/移动的平滑位移动画，又彻底封死了团队里任何一处漏传 Payload 引发的白闪！</li>
+      </ol>
+    </li>
+  </ul>
+</section>
+
+<!-- ==================== SECTION 7.3 ==================== -->
+<section class="doc-section" id="sec-7-3">
+  <h2>7.3 notifyDataSetChanged() 摧毁四级缓存源码现场与 hasStableIds 救赎</h2>
+  <p>为什么资深工程师在 Code Review 看到 <code>adapter.notifyDataSetChanged()</code> 会如临大敌？直接翻开 <code>RecyclerView.processDataSetCompletelyChanged()</code> 与 <code>Recycler.markKnownViewsInvalid()</code> 源码，感受一次“缓存核爆”的全过程：</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <div class="code-title"><span class="lang-pill lang-java">Java</span><span>RecyclerView.java — notifyDataSetChanged() 摧毁 L1 与 L2 缓存的源码现场</span></div>
+      <button class="copy-btn" type="button">复制</button>
+    </div>
+    <pre><code data-lang="java">void processDataSetCompletelyChanged(boolean dispatchItemsChanged) {
+    mDispatchItemsChangedEvent |= dispatchItemsChanged;
+    mDataSetHasChangedAfterLayout = true;
+    markKnownViewsInvalid(); // 关键摧毁步骤！
+}
+
+void markKnownViewsInvalid() {
+    // 1. 将当前屏幕上所有可见 ViewHolder 统统打上 FLAG_UPDATE | FLAG_INVALID！
+    final int childCount = mChildHelper.getUnfilteredChildCount();
+    for (int i = 0; i &lt; childCount; i++) {
+        final ViewHolder holder = getChildViewHolderInt(mChildHelper.getUnfilteredChildAt(i));
+        if (holder != null &amp;&amp; !holder.shouldIgnore()) {
+            holder.addFlags(ViewHolder.FLAG_UPDATE | ViewHolder.FLAG_INVALID);
+        }
+    }
+    markItemDecorInsetsDirty();
+    // 2. 通知 Recycler 清理 L2 mCachedViews
+    mRecycler.markKnownViewsInvalid();
+}
+
+// Recycler.markKnownViewsInvalid()：
+void markKnownViewsInvalid() {
+    final int cachedCount = mCachedViews.size();
+    for (int i = 0; i &lt; cachedCount; i++) {
+        final ViewHolder holder = mCachedViews.get(i);
+        if (holder != null) {
+            holder.addFlags(ViewHolder.FLAG_UPDATE | ViewHolder.FLAG_INVALID);
+            holder.addChangePayload(null);
+        }
+    }
+    // 【核心分水岭】若未开启 hasStableIds()，直接把整个 L2 mCachedViews 全部清空踢进 L4 Pool！
+    if (mAdapter == null || !mAdapter.hasStableIds()) {
+        recycleAndClearCachedViews();
+    }
+}</code></pre>
+  </div>
+
+  <p>灾难还没结束！几微秒后进入 <code>LinearLayoutManager.onLayoutChildren()</code> → <code>detachAndScrapAttachedViews()</code> → <code>scrapOrRecycleView()</code>：因为屏幕上所有可见 ViewHolder 都被打上了 <code>FLAG_INVALID</code>，如果 <strong><code>hasStableIds == false</code></strong>，它们被 L1 <code>mAttachedScrap</code> 无情拒收，<strong>全员直接踢进 L4 <code>RecycledViewPool</code></strong>！</p>
+  <p>而 L4 <code>RecycledViewPool</code> 每个 <code>viewType</code> 默认容量仅有 <strong>5 个</strong>！假设你的手机一屏展示 <strong>10 张卡片</strong>：前 5 张塞进 L4 Pool，<strong>后 5 张因为池满被当场丢弃给 GC 回收！</strong>紧接着 <code>fill()</code> 重新铺屏，前 5 张从 L4 拿出重绑，<strong>后 5 张被迫重新执行昂贵的 <code>onCreateViewHolder()</code>（XML Inflate）+ <code>onBindViewHolder()</code>！</strong>一次随手的 <code>notifyDataSetChanged()</code>，瞬间制造 5 次多余 XML 解析（~20ms）+ 10 次全量重绑 + 5 棵 View 树 GC 抖动，直接连掉 3 帧！</p>
+
+  <h3 id="sec-7-3-stable-ids">hasStableIds = true 的止损边界</h3>
+  <ul>
+    <li><strong>收益（救回 L1/L2，消除重复 Inflate）</strong>：开启 <code>setHasStableIds(true)</code> 并确保 <code>getItemId(position)</code> 返回全局稳定唯一 <code>Long</code> ID 后，<code>markKnownViewsInvalid()</code> 不再清空 L2，屏幕内项也被允许进入 L1 <code>mAttachedScrap</code>，在 <code>tryGetViewHolderForPositionByDeadline()</code> Step 2 通过 <code>getScrapOrCachedViewForId()</code> 找回原 ViewHolder，彻底避免了 L4 溢出重建。</li>
+    <li><strong>边界（无法免 rebind，也无动画）</strong>：所有找回的 ViewHolder 依然带有 <code>FLAG_INVALID | FLAG_UPDATE</code>，因此<strong>仍会触发整屏 10 次全量 <code>onBindViewHolder()</code></strong>，并且 <code>mStructureChanged == true</code> 会强制关闭全部预测性增删改动画。故 <code>hasStableIds</code> 只是老代码的止损盾牌，终极银弹永远是 <strong><code>ListAdapter + DiffUtil + Payload</code></strong>！</li>
+  </ul>
+</section>
+
+<!-- ==================== SECTION 7.4 ==================== -->
+<section class="doc-section" id="sec-7-4">
+  <h2>7.4 交互实验台：notify* 刷新方式对四级缓存冲击对比器</h2>
+  <p>在下方切换 7 种常见数据刷新 API，自由组合 <code>hasStableIds</code> 与 <code>supportsChangeAnimations</code> 开关，直观验证不同刷新方案对 L1 Scrap、L2 CachedViews 的真实冲击以及视觉白闪风险：</p>
+
+  <div class="widget-box" id="notify-decider-widget">
+    <div class="widget-header">
+      <span class="widget-title">🧭 notify* 局部/全量刷新缓存冲击决策器</span>
+      <span class="topic-chip">源码行为精准推演</span>
+    </div>
+
+    <div class="widget-grid">
+      <div class="form-group">
+        <label for="nd-method">调用的刷新方法</label>
+        <select id="nd-method">
+          <option value="notifyDataSetChanged">adapter.notifyDataSetChanged()</option>
+          <option value="notifyItemChanged_no_payload" selected>adapter.notifyItemChanged(pos)（无 Payload）</option>
+          <option value="notifyItemChanged_payload">adapter.notifyItemChanged(pos, payload)</option>
+          <option value="notifyItemInserted">adapter.notifyItemInserted(pos)</option>
+          <option value="notifyItemRemoved">adapter.notifyItemRemoved(pos)</option>
+          <option value="notifyItemMoved">adapter.notifyItemMoved(from, to)</option>
+          <option value="listAdapter_submitList">ListAdapter.submitList(newList) + Payload</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="nd-stable-ids">setHasStableIds 配置</label>
+        <select id="nd-stable-ids">
+          <option value="false" selected>false（默认）</option>
+          <option value="true">true（重写 getItemId 返回唯一 ID）</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="nd-change-anim">DefaultItemAnimator.supportsChangeAnimations</label>
+        <select id="nd-change-anim">
+          <option value="true" selected>true（系统默认开启 Change 交叉淡入淡出）</option>
+          <option value="false">false（关闭跨 VH 交叉变更动画）</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="sim-results">
+      <div class="sim-metric">
+        <div class="sim-metric-label">L1 Scrap 影响</div>
+        <div class="sim-metric-val" id="nd-l1-impact" style="font-size:1.05rem;">目标项进 mChangedScrap</div>
+        <div class="sim-metric-sub" id="nd-l1-sub">其余屏内项免 rebind</div>
+      </div>
+      <div class="sim-metric">
+        <div class="sim-metric-label">L2 mCachedViews 影响</div>
+        <div class="sim-metric-val" id="nd-l2-impact" style="font-size:1.05rem;">完好保留</div>
+        <div class="sim-metric-sub" id="nd-l2-sub">仅更新受影响项标记</div>
+      </div>
+      <div class="sim-metric">
+        <div class="sim-metric-label">视觉白闪 / 双 VH 风险</div>
+        <div class="sim-metric-val" id="nd-flicker-risk" style="font-size:1.05rem;">高风险（触发白闪）</div>
+        <div class="sim-metric-sub" id="nd-flicker-sub">创建第二个 VH 交叉渐变</div>
+      </div>
+    </div>
+
+    <div id="nd-recommendation" style="margin-top:14px;padding:12px 14px;border-radius:8px;background:var(--bg-surface);border:1px solid var(--border-color);font-size:0.85rem;line-height:1.68;color:var(--text-secondary);"></div>
+  </div>
+</section>
+
+<div class="callout tip">
+  <div class="callout-title">✅ 本章核心速记 / 实践检查清单</div>
+  <ul>
+    <li><strong>四阶段顺序</strong>：<code>Remove(120ms)</code> → <code>Move(250ms) // Change(250ms)</code> → <code>Add(120ms)</code>；被删旧 VH 在动画播完回调 <code>dispatchAnimationFinished</code> 后才真正离屏归还 L4 池。</li>
+    <li><strong>防白闪黄金组合</strong>：局部刷新必带非空 <code>Payload</code> + 全局兜底 <code>(rv.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false</code>。</li>
+    <li><strong>严控 notifyDataSetChanged</strong>：无 <code>hasStableIds</code> 时会清空 L2 并令屏内项全挤进上限仅 5 的 L4 池引发溢出重建；历史遗留页面至少要补上 <code>setHasStableIds(true)</code> 止损。</li>
+    <li><strong>终极选型</strong>：除首次清空重加载外，一切动态列表更新统一收敛到 <code>ListAdapter + DiffUtil + Payload</code>。</li>
+  </ul>
+</div>
+
+
+        <nav class="page-pager" aria-label="章节翻页">
+  <a class="pager-card" href="./06-scroll-gapworker-prefetch.html"><span class="pager-label">← 上一章</span><span class="pager-title">第 6 章：ViewFlinger 滚动引擎、GapWorker 跨帧预取与嵌套滑动</span></a>
+  <a class="pager-card next" href="./08-nested-pool-staggered.html"><span class="pager-label">下一章 →</span><span class="pager-title">第 8 章：多 Tab 共享缓存池、复杂嵌套列表与瀑布流治理实战</span></a>
+</nav>
+
+        <footer class="manual-footer">
+          <p><strong>Android RecyclerView 内核源码与 120Hz 性能优化电子书</strong> · <a href="../index.html" style="color:var(--accent);text-decoration:none;font-weight:700;">返回电子书封面与总目录</a></p>
+          <p>按 <code>⌘K</code> / <code>Ctrl+K</code> 可跨全书 10 章实时检索源码类名、架构图与踩坑点。</p>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="全书搜索">
+    <div class="search-dialog">
+      <div class="search-input-wrap">
+        <span>🔍</span>
+        <input id="search-input" type="text" data-hint="跨全书 10 章实时检索（如 tryGetViewHolder、GapWorker、Myers、StickyHeader、Inconsistency）..." placeholder="跨全书 10 章实时检索（如 tryGetViewHolder、GapWorker、Myers、StickyHeader、Inconsistency）..." autocomplete="off" />
+        <button id="search-close" class="icon-btn" type="button" style="height:28px;padding:0 10px;font-size:0.78rem;">ESC</button>
+      </div>
+      <div id="search-results" class="search-results"></div>
+    </div>
+  </div>
+
+  <button id="back-to-top" type="button" aria-label="返回顶部" title="返回顶部">↑</button>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/app.js"></script>
+  <script src="../assets/extra.js"></script>
+</body>
+</html>

@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light" data-font="md">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="落地 ViewPager2 多 Tab 共享 RecycledViewPool 完整封装与容量测算铁律，根治 StaggeredGridLayoutManager 瀑布流换列跳动与顶部留白顽疾，拆解超大型异构多类型 Feed 流的 Delegate 架构与嵌套滚位恢复方案。" />
+  <title>第 8 章：多 Tab 共享缓存池、复杂嵌套列表与瀑布流治理实战 · RecyclerView 源码与调优电子书</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body data-base=".." data-book-id="android-recyclerview-manual" data-chapter-slug="08-nested-pool-staggered.html" data-chapter-title="第 8 章：多 Tab 共享缓存池、复杂嵌套列表与瀑布流治理实战">
+  <div id="reading-progress" aria-hidden="true"></div>
+
+  <header class="top-header">
+    <div class="header-left">
+      <button id="menu-btn" class="menu-btn" aria-label="打开书目导航">☰</button>
+      <a class="brand" href="../index.html">
+        <span>RecyclerView 源码与调优电子书</span>
+        <span class="brand-badge">v2.0 · 10 章电子书</span>
+      </a>
+      <span class="header-chapter-pill">第 08 / 10 章 · 共享池与瀑布流</span>
+    </div>
+    <div class="header-right">
+      <button id="search-trigger" class="search-trigger" type="button" aria-label="全书搜索">
+        <span>🔍 <span class="search-text">全书搜索源码 / 踩坑...</span></span>
+        <span class="search-kbd">⌘K</span>
+      </button>
+      <button id="font-toggle" class="icon-btn" type="button" aria-label="调整字号">字号 A</button>
+      <button id="theme-toggle" class="icon-btn" type="button" aria-label="切换主题">🌙 暗黑</button>
+    </div>
+  </header>
+
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+
+  <div class="layout" id="top">
+    <aside id="sidebar" class="sidebar" aria-label="全书目录与本章大纲">
+      <div class="book-progress-bar">
+        <span>📚 阅读进度</span>
+        <strong id="book-progress-text" data-total="10">已读 0 / 10 章</strong>
+      </div>
+      <ul class="module-nav-list" style="margin-bottom:10px;padding-bottom:8px;"><li><a class="module-nav-link" href="../index.html"><span class="mod-num">📖</span><span>返回电子书封面与总目录</span></a></li></ul>
+      <details class="sidebar-part" open><summary>第一篇：插件化架构与数据驱动刷新</summary><ul><li data-track-slug="01-architecture-components.html"><a class="module-nav-link " href="./01-architecture-components.html"><span class="mod-num">01</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">五大组件与拼装</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="02-diffutil-listadapter-payload.html"><a class="module-nav-link " href="./02-diffutil-listadapter-payload.html"><span class="mod-num">02</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">DiffUtil与Payload</span><span class="read-check" title="已阅读">✓</span></a></li></ul></details>
+      <details class="sidebar-part" open><summary>第二篇：布局管线、四级缓存与预取引擎深潜</summary><ul><li data-track-slug="03-three-step-layout-fill.html"><a class="module-nav-link " href="./03-three-step-layout-fill.html"><span class="mod-num">03</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">三步布局与填充</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="04-four-level-cache.html"><a class="module-nav-link " href="./04-four-level-cache.html"><span class="mod-num">04</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">四级缓存内核</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="05-decoration-touchhelper.html"><a class="module-nav-link " href="./05-decoration-touchhelper.html"><span class="mod-num">05</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">装饰器与拖拽</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="06-scroll-gapworker-prefetch.html"><a class="module-nav-link " href="./06-scroll-gapworker-prefetch.html"><span class="mod-num">06</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">滚动与跨帧预取</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="07-animator-notify-cache.html"><a class="module-nav-link " href="./07-animator-notify-cache.html"><span class="mod-num">07</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">动画与notify冲击</span><span class="read-check" title="已阅读">✓</span></a></li></ul></details>
+      <details class="sidebar-part" open><summary>第三篇：复杂列表架构、120Hz 调优与排障宝典</summary><ul><li data-track-slug="08-nested-pool-staggered.html"><a class="module-nav-link current" href="./08-nested-pool-staggered.html"><span class="mod-num">08</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">共享池与瀑布流</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="09-120hz-perf-tuning.html"><a class="module-nav-link " href="./09-120hz-perf-tuning.html"><span class="mod-num">09</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">120Hz极限调优</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="10-jank-pitfalls-appendix.html"><a class="module-nav-link " href="./10-jank-pitfalls-appendix.html"><span class="mod-num">10</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">排障与源码索引</span><span class="read-check" title="已阅读">✓</span></a></li></ul></details>
+      <div class="sidebar-section-title" style="margin-top:12px;border-top:1px solid var(--border-color);padding-top:12px;">
+        <span>本章大纲</span>
+        <span>约 18 分钟</span>
+      </div>
+      <ul class="toc-list">
+        <li><a class="toc-link level-h2" href="#sec-8-1">8.1 ViewPager2 多 Tab 共享 RecycledViewPool 架构与实战</a></li>
+        <li><a class="toc-link level-h3" href="#sec-8-1-pool-code">生产级共享池封装与容量测算公式</a></li>
+        <li><a class="toc-link level-h2" href="#sec-8-2">8.2 StaggeredGridLayoutManager 瀑布流换位跳动与顶部留白根治</a></li>
+        <li><a class="toc-link level-h3" href="#sec-8-2-root-cause">源码真相：checkForGaps() 与 GAP_HANDLING_MOVE_ITEMS_BETWEEN_SPANS</a></li>
+        <li><a class="toc-link level-h3" href="#sec-8-2-fix-code">四步彻底根治方案（小红书/大厂瀑布流标准落地）</a></li>
+        <li><a class="toc-link level-h2" href="#sec-8-3">8.3 超大型异构多类型 Feed 架构与嵌套滚位恢复</a></li>
+      </ul>
+    </aside>
+
+    <main class="main-content">
+      <div class="content-container">
+        <div class="breadcrumb">
+          <a href="../index.html">📖 全书封面</a>
+          <span>/</span>
+          <span>第 08 章 · 共享池与瀑布流</span>
+          <span>·</span>
+          <span class="read-time-pill">预计阅读 18 分钟</span>
+        </div>
+
+        <section class="hero module-hero">
+          <div class="hero-tags">
+            <span class="hero-tag">第三篇 · 第 8 章</span>
+            <span class="hero-tag">AndroidX RecyclerView 1.3.2+</span><span class="hero-tag">Kotlin 实战 + Framework Java 源码</span>
+          </div>
+          <h1>第 8 章：多 Tab 共享缓存池、复杂嵌套列表与瀑布流治理实战</h1>
+          <p class="hero-desc">落地 ViewPager2 多 Tab 共享 RecycledViewPool 完整封装与容量测算铁律，根治 StaggeredGridLayoutManager 瀑布流换列跳动与顶部留白顽疾，拆解超大型异构多类型 Feed 流的 Delegate 架构与嵌套滚位恢复方案。</p>
+        </section>
+
+<div class="callout note">
+  <div class="callout-title">🎯 本章核心问题（带着问题读源码）</div>
+  <ol>
+    <li>为什么 <code>ViewPager2</code> 承载 5 个同构信息流 Tab 时，切页首次往往卡顿 80~150ms？如何用宿主级共享 <code>RecycledViewPool</code> 让切 Tab 首帧渲染直降 60%，同时绝不引发 Activity 内存泄漏或 <code>ClassCastException</code>？</li>
+    <li>双列瀑布流（<code>StaggeredGridLayoutManager</code>）为什么在向上回滑时经常出现“整屏卡片左右鬼畜换列跳动”以及“顶部突然多出一块留白”？源码 <code>checkForGaps()</code> 到底干了什么？</li>
+    <li>面对包含 25 种异构卡片（图文/视频/广告/横向楼层/商品双列）的超大型首页 Feed 流，如何告别上千行的 <code>when (viewType)</code> 巨型 Adapter，并优雅保存/恢复嵌套横向楼层的滚动位置？</li>
+  </ol>
+</div>
+
+<!-- ==================== SECTION 8.1 ==================== -->
+<section class="doc-section" id="sec-8-1">
+  <h2>8.1 ViewPager2 多 Tab 共享 RecycledViewPool 架构与实战</h2>
+  <p>在资讯、社交与电商 App 中，最常见的首页骨架是 <code>TabLayout + ViewPager2</code> 承载“推荐 / 关注 / 科技 / 财经 / 娱乐”等多个同构 Feed Fragment。默认情况下，每个 Fragment 内的 <code>RecyclerView</code> 都会各自 <code>new RecycledViewPool()</code>：当用户手指一划切到隔壁 Tab 时，新页面必须从零开始 <code>LayoutInflater.inflate()</code> 一整屏 6~8 张复杂卡片，不仅造成切页瞬时掉帧 80~150ms，还让整个 App 的 View 树内存白白膨胀 5 倍！</p>
+
+  <div class="diagram-card">
+    <svg viewBox="0 0 920 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="ViewPager2 多 Tab 共享 RecycledViewPool 跨页面复用架构图">
+      <defs>
+        <marker id="ch8-arr-sky" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,1 L10,5 L0,9 z" fill="#38bdf8"/>
+        </marker>
+        <marker id="ch8-arr-em" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,1 L10,5 L0,9 z" fill="#34d399"/>
+        </marker>
+        <marker id="ch8-arr-amb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,1 L10,5 L0,9 z" fill="#fbbf24"/>
+        </marker>
+      </defs>
+
+      <!-- Host Activity / Parent Fragment Frame -->
+      <rect x="16" y="14" width="888" height="302" rx="14" fill="#0f172a" stroke="#475569" stroke-width="1.5" stroke-dasharray="6 4"/>
+      <text x="34" y="38" fill="#38bdf8" font-size="13" font-weight="800">宿主 Activity / 父 Fragment（生命周期强绑定：onDestroy 调 sharedPool.clear()）</text>
+
+      <!-- Tab 1 -->
+      <rect x="40" y="58" width="250" height="106" rx="10" fill="#1e293b" stroke="#38bdf8" stroke-width="1.8"/>
+      <text x="165" y="80" text-anchor="middle" fill="#e0f2fe" font-size="12.5" font-weight="800">Tab 1：推荐页 Fragment</text>
+      <text x="165" y="100" text-anchor="middle" fill="#cbd5e1" font-size="10.5">RecyclerView A（独立 L1/L2）</text>
+      <text x="165" y="118" text-anchor="middle" fill="#7dd3fc" font-size="10.5" font-family="monospace">recycleChildrenOnDetach = true</text>
+      <text x="165" y="138" text-anchor="middle" fill="#94a3b8" font-size="10">滑离可见区时主动吐出空壳入共享池</text>
+
+      <!-- Tab 2 (Active) -->
+      <rect x="335" y="58" width="250" height="106" rx="10" fill="#064e3b" stroke="#34d399" stroke-width="2"/>
+      <text x="460" y="80" text-anchor="middle" fill="#d1fae5" font-size="12.5" font-weight="800">Tab 2：关注页 (当前激活)</text>
+      <text x="460" y="100" text-anchor="middle" fill="#a7f3d0" font-size="10.5">RecyclerView B（独立 L1/L2）</text>
+      <text x="460" y="118" text-anchor="middle" fill="#6ee7b7" font-size="10.5" font-family="monospace">setRecycledViewPool(shared)</text>
+      <text x="460" y="138" text-anchor="middle" fill="#d1fae5" font-size="10">首屏 0 Inflate！秒取 Tab 1 归还的空壳</text>
+
+      <!-- Tab 3 -->
+      <rect x="630" y="58" width="250" height="106" rx="10" fill="#1e293b" stroke="#a78bfa" stroke-width="1.8"/>
+      <text x="755" y="80" text-anchor="middle" fill="#e0e7ff" font-size="12.5" font-weight="800">Tab 3：科技页 Fragment</text>
+      <text x="755" y="100" text-anchor="middle" fill="#cbd5e1" font-size="10.5">RecyclerView C（独立 L1/L2）</text>
+      <text x="755" y="118" text-anchor="middle" fill="#c4b5fd" font-size="10.5" font-family="monospace">ConcatAdapter(isolate=false)</text>
+      <text x="755" y="138" text-anchor="middle" fill="#94a3b8" font-size="10">统一使用 R.layout.xxx 全局 viewType</text>
+
+      <!-- Shared RecycledViewPool -->
+      <rect x="110" y="212" width="700" height="84" rx="12" fill="#451a03" stroke="#fbbf24" stroke-width="2"/>
+      <text x="460" y="236" text-anchor="middle" fill="#fef3c7" font-size="13.5" font-weight="800">宿主共享 L4 · RecycledViewPool（SparseArray&lt;ScrapData&gt;）</text>
+
+      <rect x="136" y="248" width="198" height="34" rx="6" fill="#0f172a" stroke="#fbbf24"/>
+      <text x="235" y="269" text-anchor="middle" fill="#fde68a" font-size="11" font-family="monospace">R.layout.card_feed (max=16)</text>
+
+      <rect x="361" y="248" width="198" height="34" rx="6" fill="#0f172a" stroke="#fbbf24"/>
+      <text x="460" y="269" text-anchor="middle" fill="#fde68a" font-size="11" font-family="monospace">R.layout.card_video (max=8)</text>
+
+      <rect x="586" y="248" width="198" height="34" rx="6" fill="#0f172a" stroke="#fbbf24"/>
+      <text x="685" y="269" text-anchor="middle" fill="#fde68a" font-size="11" font-family="monospace">R.layout.card_ad (max=4)</text>
+
+      <!-- Arrows -->
+      <path d="M 165 164 L 240 212" stroke="#fbbf24" stroke-width="2" marker-end="url(#ch8-arr-amb)"/>
+      <text x="148" y="194" fill="#fde68a" font-size="10" font-weight="700">detach 归还</text>
+
+      <path d="M 460 212 L 460 164" stroke="#34d399" stroke-width="2.2" marker-end="url(#ch8-arr-em)"/>
+      <text x="468" y="194" fill="#6ee7b7" font-size="10.5" font-weight="800">免 Inflate 秒取复用</text>
+
+      <path d="M 755 164 L 680 212" stroke="#38bdf8" stroke-width="2" marker-end="url(#ch8-arr-sky)"/>
+      <text x="728" y="194" fill="#7dd3fc" font-size="10" font-weight="700">双向共享</text>
+    </svg>
+    <div class="diagram-caption">图 8-1：ViewPager2 多 Tab 共享宿主级 RecycledViewPool 跨页面复用架构图</div>
+  </div>
+
+  <h3 id="sec-8-1-pool-code">生产级共享池封装与容量测算公式</h3>
+  <p>给共享池配置 <code>setMaxRecycledViews(viewType, max)</code> 时，切忌保留默认值 <code>5</code>（多 Tab 切换瞬间就溢出了）。实战推荐测算公式：<strong><code>max = 单屏该类型最大同时可见数 × 1.5 ~ 2.0</code></strong>（如单屏最多展示 8 张常规图文卡，则设为 <code>14~16</code>；视频卡单屏最多 3 张，设为 <code>6~8</code>）：</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <div class="code-title"><span class="lang-pill lang-kotlin">Kotlin</span><span>FeedSharedPoolOwner.kt — 绑定宿主生命周期的多 Tab 共享 RecycledViewPool</span></div>
+      <button class="copy-btn" type="button">复制</button>
+    </div>
+    <pre><code data-lang="kotlin">package com.example.feed.pool
+
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+
+/**
+ * 挂在宿主 Activity / 父 Fragment（严禁放在全局 object 单例或 ViewModel 中，防 Activity 泄漏！）
+ */
+class FeedSharedPoolOwner(hostLifecycleOwner: LifecycleOwner) : DefaultLifecycleObserver {
+
+    val sharedPool: RecyclerView.RecycledViewPool = RecyclerView.RecycledViewPool().apply {
+        // 统一使用 R.layout.xxx 作为 viewType，彻底消除跨 Tab ClassCastException
+        setMaxRecycledViews(VIEW_TYPE_TEXT_IMAGE, 16)
+        setMaxRecycledViews(VIEW_TYPE_VIDEO, 8)
+        setMaxRecycledViews(VIEW_TYPE_HORIZONTAL_FLOOR, 6)
+    }
+
+    init {
+        hostLifecycleOwner.lifecycle.addObserver(this)
+    }
+
+    fun bindToChildTab(recyclerView: RecyclerView) {
+        (recyclerView.layoutManager as? LinearLayoutManager)?.apply {
+            // 核心配合：当 Tab 不可见 detach 时，主动把屏内子 View 归还共享池供隔壁 Tab 秒复用！
+            recycleChildrenOnDetach = true
+        }
+        recyclerView.setRecycledViewPool(sharedPool)
+    }
+
+    override fun onDestroy(owner: LifecycleOwner) {
+        sharedPool.clear() // 宿主销毁瞬间清空全部 ViewHolder 引用，确保 0 泄漏
+    }
+
+    companion object {
+        const val VIEW_TYPE_TEXT_IMAGE = 0x7f0c0001 // 实战中直接传 R.layout.item_feed_text_image
+        const val VIEW_TYPE_VIDEO = 0x7f0c0002
+        const val VIEW_TYPE_HORIZONTAL_FLOOR = 0x7f0c0003
+    }
+}</code></pre>
+  </div>
+
+  <div class="callout danger">
+    <div class="callout-title">🚨 共享 RecycledViewPool 四大必守铁律（违反即崩溃或内存泄漏）</div>
+    <ol>
+      <li><strong>严禁做成全局静态单例或塞进 <code>ViewModel</code></strong>：池里每个 <code>ViewHolder.itemView</code> 都强持有创建时的 <code>Activity Context</code>，放在跨配置变更对象里必导致整棵 Activity 内存泄漏！</li>
+      <li><strong>全局统一 <code>viewType</code> 空间</strong>：所有共享同一池的 Adapter 必须使用全局唯一常量（首选 <code>R.layout.item_xxx</code>），绝不能各自用 <code>0 / 1 / 2</code> 导致 <code>ClassCastException</code>。</li>
+      <li><strong>关闭 <code>ConcatAdapter</code> 的 ViewType 隔离</strong>：若子 Tab 用了 <code>ConcatAdapter</code>，务必设置 <code>setIsolateViewTypes(false)</code>，否则每次 <code>new ConcatAdapter()</code> 都会生成互不兼容的自增 ID 映射。</li>
+      <li><strong>日/夜间主题一致</strong>：切暗黑模式重建 Activity 时必须同步重建新池，避免浅色主题的旧 ViewHolder 混进深色页面。</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ==================== SECTION 8.2 ==================== -->
+<section class="doc-section" id="sec-8-2">
+  <h2>8.2 StaggeredGridLayoutManager 瀑布流换位跳动与顶部留白根治</h2>
+  <p>小红书、电商推荐流标配的双列瀑布流（<code>StaggeredGridLayoutManager</code>）是线上 UI 投诉率最高的布局管理器——典型症状有二：<strong>① 上下往返滑动时，卡片突然从左列瞬移跳到右列，整屏鬼畜抖动；② 滑回最顶部时，左列或右列顶部莫名多出一块空白缺口。</strong></p>
+
+  <h3 id="sec-8-2-root-cause">源码真相：checkForGaps() 与 GAP_HANDLING_MOVE_ITEMS_BETWEEN_SPANS</h3>
+  <p>打开 <code>StaggeredGridLayoutManager.java</code>，它在内部维护着 <code>Span[] mSpans</code>（每列一个双向队列）和一张记录历史归属列号的 <code>LazySpanLookup</code> 表。默认情况下，<code>mGapStrategy = GAP_HANDLING_MOVE_ITEMS_BETWEEN_SPANS</code>：</p>
+  <ul>
+    <li>当你向下滑到第 50 项再一路快速滑回顶部时，如果之前某个图片卡片在首次测量时高度还不确定（或者删除/插入了某项），回到第 0/1 项时左右两列顶部可能对不齐，出现几像素高度差。</li>
+    <li>一旦滚动停下（<code>SCROLL_STATE_IDLE</code>），<code>StaggeredGridLayoutManager.onScrollStateChanged()</code> 会立刻调用 <code>checkForGaps()</code>！只要发现缝隙，它就执行 <code>mLazySpanLookup.invalidateAfter(firstChildPos)</code> + <code>requestSimpleAnimationsInNextLayout()</code>，强行把屏内卡片重新洗牌分配到左右两列——肉眼看到的就是<strong>卡片突然换列乱跳</strong>！</li>
+  </ul>
+
+  <h3 id="sec-8-2-fix-code">四步彻底根治方案（小红书/大厂瀑布流标准落地）</h3>
+  <div class="code-block">
+    <div class="code-header">
+      <div class="code-title"><span class="lang-pill lang-kotlin">Kotlin</span><span>WaterfallRecyclerSetup.kt — 瀑布流零跳动、零顶部留白、通栏 Header 完整治理</span></div>
+      <button class="copy-btn" type="button">复制</button>
+    </div>
+    <pre><code data-lang="kotlin">// 1. 禁用滚动期间的自动跨列重排（从根源消除往返滑动换位鬼畜！）
+val waterfallLm = StaggeredGridLayoutManager(2, StaggeredGridLayoutManager.VERTICAL).apply {
+    gapStrategy = StaggeredGridLayoutManager.GAP_HANDLING_NONE
+}
+recyclerView.layoutManager = waterfallLm
+// 关闭变更交叉动画，避免点赞刷新时瀑布流卡片尺寸微变引发闪烁
+(recyclerView.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
+
+// 2. 滚动到顶部静止时，仅在必要时主动重算 Span 消除顶部留白
+recyclerView.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+    override fun onScrollStateChanged(rv: RecyclerView, newState: Int) {
+        if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+            val firstPositions = IntArray(waterfallLm.spanCount)
+            waterfallLm.findFirstVisibleItemPositions(firstPositions)
+            // 当顶部第一行回到屏幕时，若存在首行错位再触发一次静默对齐
+            if (firstPositions.minOrNull() == 0) {
+                waterfallLm.invalidateSpanAssignments()
+                rv.invalidateItemDecorations()
+            }
+        }
+    }
+})
+
+// 3. 治本核心：服务端接口必下发 coverWidth / coverHeight，在 onBind 时立刻算出精确像素高度！
+// 绝不允许 ImageView 用 wrap_content 等网络图片下完再撑高卡片！
+fun bindWaterfallCover(imageView: ImageView, item: WaterfallItem, columnWidthPx: Int) {
+    val ratio = (item.coverHeight.toFloat() / item.coverWidth.coerceAtLeast(1)).coerceIn(0.6f, 1.8f)
+    val targetHeight = (columnWidthPx * ratio).toInt()
+    val lp = imageView.layoutParams
+    if (lp.height != targetHeight) {
+        lp.height = targetHeight
+        imageView.layoutParams = lp
+    }
+    // 再交由 Glide 加载对应精确尺寸图片
+}
+
+// 4. 通栏 Header / Footer 避坑：必须在 onViewAttachedToWindow 中动态设 isFullSpan = true
+override fun onViewAttachedToWindow(holder: RecyclerView.ViewHolder) {
+    super.onViewAttachedToWindow(holder)
+    val lp = holder.itemView.layoutParams
+    if (lp is StaggeredGridLayoutManager.LayoutParams) {
+        lp.isFullSpan = (holder.itemViewType == VIEW_TYPE_FULL_BANNER || holder.itemViewType == VIEW_TYPE_FOOTER)
+    }
+}</code></pre>
+  </div>
+</section>
+
+<!-- ==================== SECTION 8.3 ==================== -->
+<section class="doc-section" id="sec-8-3">
+  <h2>8.3 超大型异构多类型 Feed 架构与嵌套滚位恢复</h2>
+  <p>当单个 Feed 页面混合了图文卡、短视频卡、广告卡、横向推荐楼层、直播间预览等 15~30 种异构卡片时，把所有逻辑写进一个巨型 <code>Adapter</code> 会迅速腐化成不可维护的“上帝类”。成熟大厂普遍采用 <strong>MultiType Delegate（<code>ItemViewDelegate</code> 注册表模式）</strong>，配合 <code>ListAdapter</code> 实现高内聚、低耦合的插件化扩展：</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <div class="code-title"><span class="lang-pill lang-kotlin">Kotlin</span><span>MultiTypeDelegateAdapter.kt — 基于类型注册表的可扩展异构 Feed 架构</span></div>
+      <button class="copy-btn" type="button">复制</button>
+    </div>
+    <pre><code data-lang="kotlin">// 1. 统一异构数据契约（每张卡片提供全局唯一 stableKey 供 DiffUtil 识别）
+interface FeedCardModel {
+    val stableId: String
+}
+
+// 2. 每种卡片独立实现自己的 Delegate（天然支持分模块开发、互不干扰）
+abstract class ItemViewDelegate&lt;T : FeedCardModel, VH : RecyclerView.ViewHolder&gt;(
+    val viewTypeLayoutRes: Int // 直接以 R.layout.xxx 作为全局 viewType，天然支持跨 Tab 共享 Pool！
+) {
+    abstract fun onCreateViewHolder(inflater: LayoutInflater, parent: ViewGroup): VH
+    abstract fun onBindViewHolder(holder: VH, item: T)
+    open fun onBindViewHolder(holder: VH, item: T, payloads: List&lt;Any&gt;) = onBindViewHolder(holder, item)
+    open fun onViewRecycled(holder: VH) = Unit
+    open fun getChangePayload(oldItem: T, newItem: T): Any? = null
+}
+
+// 3. 嵌套横向楼层滚动位置记忆（解决上下滚走再滚回来，横向楼层被复用重置回第 0 张的痛点！）
+class NestedScrollStateStore {
+    private val scrollStates = HashMap&lt;String, Parcelable&gt;()
+
+    fun saveState(floorId: String, innerRv: RecyclerView) {
+        innerRv.layoutManager?.onSaveInstanceState()?.let { scrollStates[floorId] = it }
+    }
+
+    fun restoreState(floorId: String, innerRv: RecyclerView) {
+        val saved = scrollStates[floorId]
+        if (saved != null) {
+            innerRv.layoutManager?.onRestoreInstanceState(saved)
+        } else {
+            // 新楼层必须显式复位到 0，防止串台继承了上一个被复用楼层的横向滚位！
+            innerRv.layoutManager?.scrollToPosition(0)
+        }
+    }
+}</code></pre>
+  </div>
+</section>
+
+<div class="callout tip">
+  <div class="callout-title">✅ 本章核心速记 / 实践检查清单</div>
+  <ul>
+    <li><strong>共享缓存池三步走</strong>：宿主（Activity/父 Fragment）持有共享池并在 <code>onDestroy</code> 调 <code>clear()</code> → 按 <code>单屏峰值 × 1.5~2</code> 调大 <code>setMaxRecycledViews</code> → 子 Tab 开启 <code>recycleChildrenOnDetach = true</code> 并统一用 <code>R.layout.xxx</code> 做 <code>viewType</code>。</li>
+    <li><strong>瀑布流防跳动三件套</strong>：<code>gapStrategy = GAP_HANDLING_NONE</code> + 服务端下发图片宽高比在 <code>onBind</code> 固定高度 + 回顶静止时 <code>invalidateSpanAssignments()</code>。</li>
+    <li><strong>异构 Feed 可维护性</strong>：超过 5 种卡片类型时果断引入 <code>ItemViewDelegate</code> 注册表架构，并用 <code>NestedScrollStateStore</code> 在 <code>onViewRecycled</code> 保存、<code>onBind</code> 恢复嵌套横向楼层的 <code>LayoutManager</code> 滚动状态。</li>
+  </ul>
+</div>
+
+
+        <nav class="page-pager" aria-label="章节翻页">
+  <a class="pager-card" href="./07-animator-notify-cache.html"><span class="pager-label">← 上一章</span><span class="pager-title">第 7 章：DefaultItemAnimator 四阶段动画引擎与 notify 缓存影响分析</span></a>
+  <a class="pager-card next" href="./09-120hz-perf-tuning.html"><span class="pager-label">下一章 →</span><span class="pager-title">第 9 章：120Hz 极致流畅调优：HasFixedSize 真相、异步 Inflate 与图片联动</span></a>
+</nav>
+
+        <footer class="manual-footer">
+          <p><strong>Android RecyclerView 内核源码与 120Hz 性能优化电子书</strong> · <a href="../index.html" style="color:var(--accent);text-decoration:none;font-weight:700;">返回电子书封面与总目录</a></p>
+          <p>按 <code>⌘K</code> / <code>Ctrl+K</code> 可跨全书 10 章实时检索源码类名、架构图与踩坑点。</p>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="全书搜索">
+    <div class="search-dialog">
+      <div class="search-input-wrap">
+        <span>🔍</span>
+        <input id="search-input" type="text" data-hint="跨全书 10 章实时检索（如 tryGetViewHolder、GapWorker、Myers、StickyHeader、Inconsistency）..." placeholder="跨全书 10 章实时检索（如 tryGetViewHolder、GapWorker、Myers、StickyHeader、Inconsistency）..." autocomplete="off" />
+        <button id="search-close" class="icon-btn" type="button" style="height:28px;padding:0 10px;font-size:0.78rem;">ESC</button>
+      </div>
+      <div id="search-results" class="search-results"></div>
+    </div>
+  </div>
+
+  <button id="back-to-top" type="button" aria-label="返回顶部" title="返回顶部">↑</button>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/app.js"></script>
+  <script src="../assets/extra.js"></script>
+</body>
+</html>

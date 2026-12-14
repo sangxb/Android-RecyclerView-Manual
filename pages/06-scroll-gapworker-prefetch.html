@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light" data-font="md">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="串通 onTouchEvent → scrollByInternal → ViewFlinger 惯性滚动闭环，图解 GapWorker 榨干 RenderThread VSYNC 空闲间隙提前建卡的完整时序，揭秘嵌套横向列表 initialPrefetchItemCount 源码与 NestedScrollingChild3 冲突治理。" />
+  <title>第 6 章：ViewFlinger 滚动引擎、GapWorker 跨帧预取与嵌套滑动 · RecyclerView 源码与调优电子书</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body data-base=".." data-book-id="android-recyclerview-manual" data-chapter-slug="06-scroll-gapworker-prefetch.html" data-chapter-title="第 6 章：ViewFlinger 滚动引擎、GapWorker 跨帧预取与嵌套滑动">
+  <div id="reading-progress" aria-hidden="true"></div>
+
+  <header class="top-header">
+    <div class="header-left">
+      <button id="menu-btn" class="menu-btn" aria-label="打开书目导航">☰</button>
+      <a class="brand" href="../index.html">
+        <span>RecyclerView 源码与调优电子书</span>
+        <span class="brand-badge">v2.0 · 10 章电子书</span>
+      </a>
+      <span class="header-chapter-pill">第 06 / 10 章 · 滚动与跨帧预取</span>
+    </div>
+    <div class="header-right">
+      <button id="search-trigger" class="search-trigger" type="button" aria-label="全书搜索">
+        <span>🔍 <span class="search-text">全书搜索源码 / 踩坑...</span></span>
+        <span class="search-kbd">⌘K</span>
+      </button>
+      <button id="font-toggle" class="icon-btn" type="button" aria-label="调整字号">字号 A</button>
+      <button id="theme-toggle" class="icon-btn" type="button" aria-label="切换主题">🌙 暗黑</button>
+    </div>
+  </header>
+
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+
+  <div class="layout" id="top">
+    <aside id="sidebar" class="sidebar" aria-label="全书目录与本章大纲">
+      <div class="book-progress-bar">
+        <span>📚 阅读进度</span>
+        <strong id="book-progress-text" data-total="10">已读 0 / 10 章</strong>
+      </div>
+      <ul class="module-nav-list" style="margin-bottom:10px;padding-bottom:8px;"><li><a class="module-nav-link" href="../index.html"><span class="mod-num">📖</span><span>返回电子书封面与总目录</span></a></li></ul>
+      <details class="sidebar-part" open><summary>第一篇：插件化架构与数据驱动刷新</summary><ul><li data-track-slug="01-architecture-components.html"><a class="module-nav-link " href="./01-architecture-components.html"><span class="mod-num">01</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">五大组件与拼装</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="02-diffutil-listadapter-payload.html"><a class="module-nav-link " href="./02-diffutil-listadapter-payload.html"><span class="mod-num">02</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">DiffUtil与Payload</span><span class="read-check" title="已阅读">✓</span></a></li></ul></details>
+      <details class="sidebar-part" open><summary>第二篇：布局管线、四级缓存与预取引擎深潜</summary><ul><li data-track-slug="03-three-step-layout-fill.html"><a class="module-nav-link " href="./03-three-step-layout-fill.html"><span class="mod-num">03</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">三步布局与填充</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="04-four-level-cache.html"><a class="module-nav-link " href="./04-four-level-cache.html"><span class="mod-num">04</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">四级缓存内核</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="05-decoration-touchhelper.html"><a class="module-nav-link " href="./05-decoration-touchhelper.html"><span class="mod-num">05</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">装饰器与拖拽</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="06-scroll-gapworker-prefetch.html"><a class="module-nav-link current" href="./06-scroll-gapworker-prefetch.html"><span class="mod-num">06</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">滚动与跨帧预取</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="07-animator-notify-cache.html"><a class="module-nav-link " href="./07-animator-notify-cache.html"><span class="mod-num">07</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">动画与notify冲击</span><span class="read-check" title="已阅读">✓</span></a></li></ul></details>
+      <details class="sidebar-part" open><summary>第三篇：复杂列表架构、120Hz 调优与排障宝典</summary><ul><li data-track-slug="08-nested-pool-staggered.html"><a class="module-nav-link " href="./08-nested-pool-staggered.html"><span class="mod-num">08</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">共享池与瀑布流</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="09-120hz-perf-tuning.html"><a class="module-nav-link " href="./09-120hz-perf-tuning.html"><span class="mod-num">09</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">120Hz极限调优</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="10-jank-pitfalls-appendix.html"><a class="module-nav-link " href="./10-jank-pitfalls-appendix.html"><span class="mod-num">10</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">排障与源码索引</span><span class="read-check" title="已阅读">✓</span></a></li></ul></details>
+      <div class="sidebar-section-title" style="margin-top:12px;border-top:1px solid var(--border-color);padding-top:12px;">
+        <span>本章大纲</span>
+        <span>约 27 分钟</span>
+      </div>
+      <ul class="toc-list">
+        <li><a class="toc-link level-h2" href="#sec-6-1">6.1 触摸滑动引擎：onTouchEvent → scrollByInternal → ViewFlinger</a></li>
+        <li><a class="toc-link level-h3" href="#sec-6-1-scroll-chain">scrollByInternal() 与 ViewFlinger.run() 核心源码剖析</a></li>
+        <li><a class="toc-link level-h2" href="#sec-6-2">6.2 GapWorker 跨帧 VSYNC 空闲预取机制源码深潜</a></li>
+        <li><a class="toc-link level-h3" href="#sec-6-2-gapworker-source">GapWorker 核心调度四部曲源码剖析</a></li>
+        <li><a class="toc-link level-h2" href="#sec-6-3">6.3 嵌套横向 RecyclerView 必配 initialPrefetchItemCount 源码原理</a></li>
+        <li><a class="toc-link level-h3" href="#sec-6-3-why-jank">源码真相：默认值 2 如何拖垮嵌套楼层？</a></li>
+        <li><a class="toc-link level-h2" href="#sec-6-4">6.4 NestedScrollingChild3 嵌套滑动协议与手势冲突治理</a></li>
+        <li><a class="toc-link level-h3" href="#sec-6-4-protocol">三阶段协作与 Child3 升级意义</a></li>
+        <li><a class="toc-link level-h3" href="#sec-6-4-conflict">实战：ViewPager2 + 横向子 RecyclerView 精准角度防冲突方案</a></li>
+      </ul>
+    </aside>
+
+    <main class="main-content">
+      <div class="content-container">
+        <div class="breadcrumb">
+          <a href="../index.html">📖 全书封面</a>
+          <span>/</span>
+          <span>第 06 章 · 滚动与跨帧预取</span>
+          <span>·</span>
+          <span class="read-time-pill">预计阅读 27 分钟</span>
+        </div>
+
+        <section class="hero module-hero">
+          <div class="hero-tags">
+            <span class="hero-tag">第二篇 · 第 6 章</span>
+            <span class="hero-tag">AndroidX RecyclerView 1.3.2+</span><span class="hero-tag">Kotlin 实战 + Framework Java 源码</span>
+          </div>
+          <h1>第 6 章：ViewFlinger 滚动引擎、GapWorker 跨帧预取与嵌套滑动</h1>
+          <p class="hero-desc">串通 onTouchEvent → scrollByInternal → ViewFlinger 惯性滚动闭环，图解 GapWorker 榨干 RenderThread VSYNC 空闲间隙提前建卡的完整时序，揭秘嵌套横向列表 initialPrefetchItemCount 源码与 NestedScrollingChild3 冲突治理。</p>
+        </section>
+
+<div class="callout note">
+  <div class="callout-title">🎯 本章核心问题（带着问题读源码）</div>
+  <ol>
+    <li>用户手指滑动并松手甩出（Fling）后，<code>onTouchEvent</code> → <code>scrollByInternal</code> → <code>ViewFlinger</code> 是如何通过 <code>Choreographer</code> 精准对齐 120Hz 刷新率逐帧推进的？</li>
+    <li>在 RenderThread 忙碌光栅化的 3~5ms 里，UI 主线程正在发呆——<code>GapWorker</code> 是如何计算下一帧 VSYNC 的 <code>deadlineNs</code>、抢占这段空隙提前造好卡片并塞入 L2 <code>mCachedViews</code> 的？</li>
+    <li>为什么纵向 Feed 流嵌套横向卡片列表时，新楼层刚露出 1 像素往往必掉 2~3 帧？内层 <code>LinearLayoutManager.initialPrefetchItemCount</code> 默认值 <code>2</code> 隐藏着什么性能玄机？</li>
+    <li><code>NestedScrollingChild3</code> 相比 <code>Child2</code> 多出来的那个 <code>consumed</code> 参数解决了什么“双重加速鬼畜”Bug？面对 <code>ViewPager2</code> + 横向列表手势冲突如何精准拦截？</li>
+  </ol>
+</div>
+
+<!-- ==================== SECTION 6.1 ==================== -->
+<section class="doc-section" id="sec-6-1">
+  <h2>6.1 触摸滑动引擎：onTouchEvent → scrollByInternal → ViewFlinger</h2>
+  <p>用户手指在屏幕上一划，背后驱动着 Android UI 体系中最精密的物理与渲染闭环之一：<code>onInterceptTouchEvent()</code> 判定超越 <code>mTouchSlop</code> 接管事件 → <code>onTouchEvent()</code> 采集位移并交给 <code>VelocityTracker</code> 测算速度 → <code>scrollByInternal()</code> 融合嵌套滑动协议将剩余像素下发 <code>scrollStep()</code>（交由 <code>LayoutManager.scrollVerticallyBy / scrollHorizontallyBy</code> 触发平移与 <code>fill()</code> 填充回收）→ 手指抬起（<code>ACTION_UP</code>）瞬间把初速度移交内部类 <code>ViewFlinger</code>，借助 <code>OverScroller</code> 与 <code>Choreographer</code> 驱动五次缓出（Quintic）惯性减速滑行。</p>
+
+  <h3 id="sec-6-1-scroll-chain">scrollByInternal() 与 ViewFlinger.run() 核心源码剖析</h3>
+  <div class="code-block">
+    <div class="code-header">
+      <div class="code-title"><span class="lang-pill lang-java">Java</span><span>androidx.recyclerview.widget.RecyclerView — scrollByInternal() 与 ViewFlinger.run()</span></div>
+      <button class="copy-btn" type="button">复制</button>
+    </div>
+    <pre><code data-lang="java">// ==================== 1. 跟手滑动中枢：scrollByInternal ====================
+boolean scrollByInternal(int x, int y, MotionEvent ev, int type) {
+    int unconsumedX = 0, unconsumedY = 0;
+    int consumedX = 0, consumedY = 0;
+
+    // 滚动前先消费挂起的 Adapter 更新，确保位置偏移映射与数据源严格一致
+    consumePendingUpdateOperations();
+
+    if (mAdapter != null) {
+        mReusableIntPair[0] = 0;
+        mReusableIntPair[1] = 0;
+        // 核心委派：交给 LayoutManager.scrollHorizontallyBy / scrollVerticallyBy 执行平移与 fill()
+        scrollStep(x, y, mReusableIntPair);
+        consumedX = mReusableIntPair[0];
+        consumedY = mReusableIntPair[1];
+        unconsumedX = x - consumedX;
+        unconsumedY = y - consumedY;
+    }
+
+    // 将自己未消耗完的剩余距离通过 NestedScrollingChild3 上报给父容器（如 AppBarLayout / SwipeRefresh）
+    mReusableIntPair[0] = 0;
+    mReusableIntPair[1] = 0;
+    dispatchNestedScroll(consumedX, consumedY, unconsumedX, unconsumedY,
+            mScrollOffset, type, mReusableIntPair);
+    unconsumedX -= mReusableIntPair[0];
+    unconsumedY -= mReusableIntPair[1];
+    // 若还有未消费位移（已滑到边缘），喂给 EdgeEffect 绘制 Material 3 弹性拉伸光晕！
+    if (getOverScrollMode() != View.OVER_SCROLL_NEVER) {
+        pullGlows(ev.getX(), unconsumedX, ev.getY(), unconsumedY);
+    }
+
+    // 【触发 GapWorker 跨帧预取的黄金埋点！】
+    if (ALLOW_THREAD_GAP_WORK &amp;&amp; mGapWorker != null &amp;&amp; (x != 0 || y != 0)) {
+        mGapWorker.postFromTraversal(this, x, y);
+    }
+    return consumedX != 0 || consumedY != 0;
+}
+
+// ==================== 2. 惯性引擎：ViewFlinger (Runnable) ====================
+class ViewFlinger implements Runnable {
+    private int mLastFlingX, mLastFlingY;
+    OverScroller mOverScroller;
+    Interpolator mInterpolator = sQuinticInterpolator; // 五次缓出曲线：初段轻快，尾段丝滑减速
+
+    @Override
+    public void run() {
+        OverScroller scroller = mOverScroller;
+        if (scroller.computeScrollOffset()) {
+            final int x = scroller.getCurrX();
+            final int y = scroller.getCurrY();
+            int unconsumedX = x - mLastFlingX;
+            int unconsumedY = y - mLastFlingY;
+            mLastFlingX = x;
+            mLastFlingY = y;
+
+            // Step 1：先询问 NestedScrollingParent 是否要预先消耗（如折叠头部，注意 type = TYPE_NON_TOUCH）
+            if (dispatchNestedPreScroll(unconsumedX, unconsumedY, mReusableIntPair, null, TYPE_NON_TOUCH)) {
+                unconsumedX -= mReusableIntPair[0];
+                unconsumedY -= mReusableIntPair[1];
+            }
+            // Step 2：自身消费剩余惯性位移（触发 LinearLayoutManager.fill() + recycleByLayoutState()）
+            int consumedX = 0, consumedY = 0;
+            if (mAdapter != null) {
+                scrollStep(unconsumedX, unconsumedY, mReusableIntPair);
+                consumedX = mReusableIntPair[0];
+                consumedY = mReusableIntPair[1];
+                unconsumedX -= consumedX;
+                unconsumedY -= consumedY;
+            }
+            // Step 3：将剩余未消耗惯性传回父容器 + 撞边触发 EdgeEffect.onAbsorb()
+            dispatchNestedScroll(consumedX, consumedY, unconsumedX, unconsumedY, null, TYPE_NON_TOUCH, mReusableIntPair);
+
+            // Step 4：惯性未结束时，在下一帧 VSYNC 再次唤醒自己
+            if (!scroller.isFinished()) {
+                postOnAnimation(); // 底层注册到 Choreographer.CALLBACK_ANIMATION
+            }
+            // Step 5：同步向 GapWorker 登记本帧滚动方向向量，驱动帧间预取！
+            if (ALLOW_THREAD_GAP_WORK &amp;&amp; mGapWorker != null) {
+                mGapWorker.postFromTraversal(RecyclerView.this, consumedX, consumedY);
+            }
+        }
+    }
+}</code></pre>
+  </div>
+
+  <div class="callout source">
+    <div class="callout-title">🔍 为什么 ViewFlinger 用 postOnAnimation() 而不是 Handler.postDelayed(16ms)？</div>
+    <p><code>ViewCompat.postOnAnimation(this, mViewFlinger)</code> 会将任务精准注册到 <code>Choreographer</code> 的 <code>CALLBACK_ANIMATION</code> 回调队列，严格锁定物理屏幕刷新周期（60Hz = 16.67ms、90Hz = 11.11ms、120Hz = 8.33ms）。若用固定 <code>postDelayed(16)</code>，在 120Hz 旗舰机上不仅被锁死在 60fps，还会因为定时漂移与 VSYNC 相位错开，产生肉眼可见的周期性抖动（Micro-stutter）。</p>
+  </div>
+</section>
+
+<!-- ==================== SECTION 6.2 ==================== -->
+<section class="doc-section" id="sec-6-2">
+  <h2>6.2 GapWorker 跨帧 VSYNC 空闲预取机制源码深潜</h2>
+  <p>自 Android 5.0（API 21）引入独立的 <strong>RenderThread（渲染线程）</strong>以来，一帧的渲染流水线被切分为异步两半：前半段由 <strong>UI 主线程</strong>执行 <code>Input → Animation → Measure/Layout/Draw</code>（录制 DisplayList），随后通过 <code>syncAndDrawFrame</code> 交棒给 RenderThread 去调用 GPU 光栅化并合成上屏。在 RenderThread 忙碌的这 3~5ms 窗口里，<strong>UI 主线程其实是完全空闲发呆的！</strong></p>
+  <p><strong><code>GapWorker</code>（间隙工）</strong>的设计思想堪称神来之笔：当本帧滚动完毕、UI 主线程刚把 DisplayList 甩给 RenderThread 后，<code>GapWorker</code> 立即抢占主线程空闲窗口，提前把<strong>下一帧即将露头的 ViewHolder 完成 <code>createViewHolder</code> + <code>onBindViewHolder</code> 并落盘到 L2 <code>mCachedViews</code></strong>。于是下一帧 VSYNC 到来时，<code>LinearLayoutManager.fill()</code> 直接从 L2 秒取即用，把 5ms 的 XML Inflate 尖刺彻底移出关键帧路径！</p>
+
+  <div class="diagram-card">
+    <svg viewBox="0 0 920 396" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="GapWorker 跨帧 VSYNC 空闲预取时序图">
+      <defs>
+        <marker id="ch6-arr-em" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,1 L10,5 L0,9 z" fill="#34d399"/>
+        </marker>
+        <marker id="ch6-arr-amb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,1 L10,5 L0,9 z" fill="#fbbf24"/>
+        </marker>
+      </defs>
+
+      <!-- Top Panel: Without GapWorker -->
+      <rect x="16" y="12" width="888" height="164" rx="10" fill="#0f172a" stroke="#f87171" stroke-width="1.4"/>
+      <text x="32" y="35" fill="#fca5a5" font-size="12.5" font-weight="800">无 GapWorker 预取（传统同步模式）：新 Item 露头时在 VSYNC 内同步 Create+Bind → 击穿 8.33ms 预算掉帧！</text>
+
+      <!-- VSYNC lines top -->
+      <line x1="120" y1="48" x2="120" y2="166" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4 3"/>
+      <line x1="420" y1="48" x2="420" y2="166" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4 3"/>
+      <line x1="720" y1="48" x2="720" y2="166" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4 3"/>
+      <text x="120" y="58" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-family="monospace">VSYNC N</text>
+      <text x="420" y="58" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-family="monospace">VSYNC N+1</text>
+      <text x="720" y="58" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-family="monospace">VSYNC N+2</text>
+
+      <text x="32" y="94" fill="#e2e8f0" font-size="11" font-weight="700">UI Thread</text>
+      <text x="32" y="140" fill="#cbd5e1" font-size="11" font-weight="700">RenderThread</text>
+
+      <!-- Frame N UI -->
+      <rect x="124" y="74" width="120" height="32" rx="5" fill="#1e3a5f" stroke="#38bdf8"/>
+      <text x="184" y="94" text-anchor="middle" fill="#e0f2fe" font-size="10.5">Scroll + Draw</text>
+      <!-- Idle Gap Wasted -->
+      <rect x="248" y="74" width="168" height="32" rx="5" fill="#1e293b" stroke="#64748b" stroke-dasharray="3 3"/>
+      <text x="332" y="94" text-anchor="middle" fill="#94a3b8" font-size="10.5">主线程彻底闲置 (白白浪费 4ms)</text>
+      <!-- Frame N RT -->
+      <rect x="220" y="120" width="130" height="30" rx="5" fill="#334155" stroke="#94a3b8"/>
+      <text x="285" y="139" text-anchor="middle" fill="#e2e8f0" font-size="10.5">GPU 光栅化合成</text>
+
+      <!-- Frame N+1 UI Jank -->
+      <rect x="424" y="74" width="338" height="32" rx="5" fill="#7f1d1d" stroke="#f87171" stroke-width="1.8"/>
+      <text x="593" y="94" text-anchor="middle" fill="#fecaca" font-size="10.5" font-weight="700">Scroll + 同步 Inflate XML + Bind (9.8ms 跨过 VSYNC N+2 掉帧!)</text>
+      <rect x="742" y="120" width="128" height="30" rx="5" fill="#450a0a" stroke="#f87171"/>
+      <text x="806" y="139" text-anchor="middle" fill="#fca5a5" font-size="10.5">延迟提交 → 卡顿!</text>
+
+      <!-- Bottom Panel: With GapWorker -->
+      <rect x="16" y="192" width="888" height="190" rx="10" fill="#0f172a" stroke="#34d399" stroke-width="1.5"/>
+      <text x="32" y="215" fill="#6ee7b7" font-size="12.5" font-weight="800">开启 GapWorker 跨帧预取：榨干帧间空隙提前造好 ViewHolder 存入 mCachedViews → 下一帧 120Hz 满帧！</text>
+
+      <!-- VSYNC lines bottom -->
+      <line x1="120" y1="228" x2="120" y2="370" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4 3"/>
+      <line x1="420" y1="228" x2="420" y2="370" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4 3"/>
+      <line x1="720" y1="228" x2="720" y2="370" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4 3"/>
+      <text x="120" y="239" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-family="monospace">VSYNC N</text>
+      <text x="420" y="239" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-family="monospace">VSYNC N+1</text>
+      <text x="720" y="239" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-family="monospace">VSYNC N+2</text>
+
+      <text x="32" y="275" fill="#e2e8f0" font-size="11" font-weight="700">UI Thread</text>
+      <text x="32" y="321" fill="#cbd5e1" font-size="11" font-weight="700">RenderThread</text>
+
+      <!-- Frame N UI -->
+      <rect x="124" y="255" width="118" height="32" rx="5" fill="#1e3a5f" stroke="#38bdf8"/>
+      <text x="183" y="275" text-anchor="middle" fill="#e0f2fe" font-size="10.5">Scroll + postGap</text>
+
+      <!-- GapWorker Active in Gap! -->
+      <rect x="248" y="255" width="160" height="32" rx="5" fill="#451a03" stroke="#fbbf24" stroke-width="1.8"/>
+      <text x="328" y="275" text-anchor="middle" fill="#fde68a" font-size="10.5" font-weight="800">GapWorker.run(deadline)</text>
+      <text x="328" y="358" text-anchor="middle" fill="#fbbf24" font-size="10.5" font-weight="700">提前 create+bind Item N+1 → 塞入 L2 mCachedViews</text>
+      <path d="M 328 287 L 328 342" stroke="#fbbf24" stroke-width="1.6" stroke-dasharray="3 2" marker-end="url(#ch6-arr-amb)"/>
+
+      <!-- Frame N RT parallel -->
+      <rect x="220" y="301" width="130" height="30" rx="5" fill="#334155" stroke="#94a3b8"/>
+      <text x="285" y="320" text-anchor="middle" fill="#e2e8f0" font-size="10.5">GPU 并行光栅化</text>
+
+      <!-- Frame N+1 UI Fast! -->
+      <rect x="424" y="255" width="144" height="32" rx="5" fill="#064e3b" stroke="#34d399" stroke-width="1.8"/>
+      <text x="496" y="275" text-anchor="middle" fill="#d1fae5" font-size="10.5" font-weight="800">L2 秒命中! (仅 1.8ms)</text>
+      <rect x="574" y="255" width="134" height="32" rx="5" fill="#451a03" stroke="#fbbf24" stroke-dasharray="4 2"/>
+      <text x="641" y="275" text-anchor="middle" fill="#fde68a" font-size="10">继续预取 Item N+2</text>
+
+      <!-- Frame N+1 RT -->
+      <rect x="546" y="301" width="130" height="30" rx="5" fill="#065f46" stroke="#34d399"/>
+      <text x="611" y="320" text-anchor="middle" fill="#a7f3d0" font-size="10.5">准时上屏 120fps ✓</text>
+
+      <!-- Arrow showing handoff -->
+      <path d="M 408 271 L 424 271" stroke="#34d399" stroke-width="2" marker-end="url(#ch6-arr-em)"/>
+    </svg>
+    <div class="diagram-caption">图 6-1：GapWorker 跨帧 VSYNC 空闲间隙预取时序图（并行榨干 RenderThread 渲染窗口）</div>
+  </div>
+
+  <h3 id="sec-6-2-gapworker-source">GapWorker 核心调度四部曲源码剖析</h3>
+  <p>UI 主线程通过 <code>ThreadLocal&lt;GapWorker&gt;</code> 持有一个全局 <code>GapWorker</code> 实例，统一调度页面上所有已 attach 的 <code>RecyclerView</code>。执行链路严丝合缝：</p>
+  <ol>
+    <li><strong>登记触发（<code>postFromTraversal</code>）</strong>：记录本次滚动方向向量 <code>(dx, dy)</code>，并 <code>view.post(this)</code> 到主线程消息队列——确保它在当前帧 <code>doTraversal()</code> 把渲染任务提交给 RenderThread 后的第一时间立即开跑。</li>
+    <li><strong>测算截止红线（<code>run()</code>）</strong>：扫描所有可见 RV 获取最近一次绘制时间 <code>latestFrameVsyncMs</code>，加上一帧物理周期 <code>mFrameIntervalNs</code>（120Hz 约为 <code>8.33ms</code>），算出下一帧 VSYNC 到来的硬性红线 <code>deadlineNs</code>。</li>
+    <li><strong>收集并排序预取任务（<code>buildTaskList()</code>）</strong>：调用每个 RV 的 <code>LayoutManager.collectAdjacentPrefetchPositions(dx, dy, state, registry)</code> 预测下一个即将露头的 <code>position</code> 及其距视口边缘距离 <code>distanceToItem</code>；同时调用 <code>recycler.updateViewCacheSize()</code> <strong>临时扩大 <code>mViewCacheMax = mRequestedCacheMax + extraCache</code></strong>，避免把原本有效的回滑缓存顶掉！</li>
+    <li><strong>限时冲刷预取（<code>flushTasksWithDeadline()</code>）</strong>：带着 <code>deadlineNs</code> 进入第 4 章的 <code>tryGetViewHolderForPositionByDeadline()</code>。如果剩余预算够，完成 <code>create + bind</code> 并直接 <code>recycleView()</code> 放进 L2 <code>mCachedViews</code>；如果只够 <code>create</code> 不够 <code>bind</code>，则把建好的干净空壳存入 L4 <code>RecycledViewPool</code>，照样帮下一帧省下最贵的 XML Inflate！</li>
+  </ol>
+
+  <div class="code-block">
+    <div class="code-header">
+      <div class="code-title"><span class="lang-pill lang-java">Java</span><span>androidx.recyclerview.widget.GapWorker.java — run() 与 prefetchPositionWithDeadline()</span></div>
+      <button class="copy-btn" type="button">复制</button>
+    </div>
+    <pre><code data-lang="java">@Override
+public void run() {
+    try {
+        TraceCompat.beginSection(RecyclerView.TRACE_PREFETCH_TAG); // Perfetto 中直接搜索 "RV Prefetch"
+        if (mRecyclerViews.isEmpty()) return;
+
+        long latestFrameVsyncMs = 0;
+        for (int i = 0; i &lt; mRecyclerViews.size(); i++) {
+            RecyclerView view = mRecyclerViews.get(i);
+            if (view.getWindowVisibility() == View.VISIBLE) {
+                latestFrameVsyncMs = Math.max(view.getDrawingTime(), latestFrameVsyncMs);
+            }
+        }
+        if (latestFrameVsyncMs == 0) return;
+
+        // 精准计算下一帧 VSYNC 到来时间作为硬性 deadlineNs
+        long nextFrameNs = TimeUnit.MILLISECONDS.toNanos(latestFrameVsyncMs) + mFrameIntervalNs;
+        prefetch(nextFrameNs);
+    } finally {
+        mPostTimeNs = 0;
+        TraceCompat.endSection();
+    }
+}
+
+private RecyclerView.ViewHolder prefetchPositionWithDeadline(
+        RecyclerView view, int position, long deadlineNs) {
+    if (isPrefetchPositionAttached(view, position)) return null;
+
+    RecyclerView.Recycler recycler = view.mRecycler;
+    RecyclerView.ViewHolder holder;
+    try {
+        view.onEnterLayoutOrScroll();
+        // 携带 deadlineNs 进入四级缓存：一旦预算不足立刻返回 null 退让，绝不抢占下一帧 VSYNC！
+        holder = recycler.tryGetViewHolderForPositionByDeadline(position, false, deadlineNs);
+        if (holder != null) {
+            if (holder.isBound() &amp;&amp; !holder.isInvalid()) {
+                // 完整预取成功 → 写入 L2 mCachedViews，下一帧 fill() 免重绑秒取！
+                recycler.recycleView(holder.itemView);
+            } else {
+                // 来不及 bind，先把建好的空壳塞进 L4 Pool，至少帮下一帧省去 Inflate！
+                recycler.addViewHolderToRecycledViewPool(holder, false);
+            }
+        }
+    } finally {
+        view.onExitLayoutOrScroll(false);
+    }
+    return holder;
+}</code></pre>
+  </div>
+</section>
+
+<!-- ==================== SECTION 6.3 ==================== -->
+<section class="doc-section" id="sec-6-3">
+  <h2>6.3 嵌套横向 RecyclerView 必配 initialPrefetchItemCount 源码原理</h2>
+  <p>在应用商店、视频首页、电商大促会场中，最经典的结构莫过于<strong>纵向 RecyclerView 嵌套横向 RecyclerView（一排横滑卡片楼层）</strong>。未做调优时，每当上下滚动到一个新的横向楼层刚露头 1 像素，帧率曲线上往往会赫然出现一根 15~25ms 的红色尖刺！</p>
+
+  <h3 id="sec-6-3-why-jank">源码真相：默认值 2 如何拖垮嵌套楼层？</h3>
+  <ul>
+    <li>第 4 章我们看到：当外层纵向 RV 预创建楼层 ViewHolder 时，<code>tryGetViewHolderForPositionByDeadline()</code> 会自动调用 <code>findNestedRecyclerView(holder.itemView)</code>，将内层横向 RV 登记在 <code>holder.mNestedRecyclerView</code> 弱引用中。</li>
+    <li>紧接着 <code>GapWorker.flushTaskWithDeadline()</code> 发现该楼层嵌套了内层 RV，便自动触发 <code>prefetchInnerRecyclerViewWithDeadline(innerRv, deadlineNs)</code>，调用内层 <code>LinearLayoutManager.collectInitialPrefetchPositions()</code> 提前创建内层子卡片！</li>
+    <li><strong>性能暗坑就在默认值</strong>：<code>LinearLayoutManager.mInitialPrefetchItemCount</code> 默认仅为 <strong><code>2</code></strong>！若横向一屏能展示 <strong>4.5 张卡片</strong>，GapWorker 只帮你预取了 2 张，剩下 3 张全部挤在楼层刚进屏幕的那一帧主线程同步 Inflate + Bind，瞬间击穿 8.33ms 帧预算！</li>
+  </ul>
+
+  <div class="code-block">
+    <div class="code-header">
+      <div class="code-title"><span class="lang-pill lang-kotlin">Kotlin</span><span>HorizontalFloorHolder.kt — 嵌套横向 RecyclerView 120Hz 黄金配置</span></div>
+      <button class="copy-btn" type="button">复制</button>
+    </div>
+    <pre><code data-lang="kotlin">class HorizontalFloorViewHolder(
+    private val binding: ItemHorizontalFloorBinding,
+    sharedCardPool: RecyclerView.RecycledViewPool
+) : RecyclerView.ViewHolder(binding.root) {
+
+    private val cardAdapter = HorizontalCardAdapter()
+
+    init {
+        val innerLm = LinearLayoutManager(
+            binding.root.context,
+            LinearLayoutManager.HORIZONTAL,
+            false
+        ).apply {
+            // 【核心配置 1】向上取整设为一屏横向可见卡片数（如屏宽显示 4.2 张 → 设为 5）
+            initialPrefetchItemCount = 5
+            // 【核心配置 2】外层楼层滚出视口时主动归还内层卡片回共享池，防止峰值内存暴涨
+            recycleChildrenOnDetach = true
+        }
+
+        binding.innerRecyclerView.apply {
+            layoutManager = innerLm
+            adapter = cardAdapter
+            // 【核心配置 3】全页所有横向楼层共享同一个 RecycledViewPool
+            setRecycledViewPool(sharedCardPool)
+            itemAnimator = null
+            setHasFixedSize(true)
+        }
+    }
+
+    fun bind(floorData: FloorUiModel) {
+        // 【关键前提】必须在外层 onBind 阶段立刻同步提交数据给内层 Adapter！
+        // 若用异步 submitList 或延迟 post，GapWorker 预取内层时 itemCount==0 会彻底白跑！
+        cardAdapter.replaceSync(floorData.cards)
+    }
+}</code></pre>
+  </div>
+</section>
+
+<!-- ==================== SECTION 6.4 ==================== -->
+<section class="doc-section" id="sec-6-4">
+  <h2>6.4 NestedScrollingChild3 嵌套滑动协议与手势冲突治理</h2>
+  <p><code>RecyclerView</code> 原生实现了 <code>NestedScrollingChild3</code>，使其能与 <code>CoordinatorLayout</code>、<code>AppBarLayout</code>、<code>SwipeRefreshLayout</code> 与 <code>BottomSheetBehavior</code> 丝滑协同。这套协议的精髓可浓缩为九个字：<strong>先问父、再自用、余给父</strong>。</p>
+
+  <h3 id="sec-6-4-protocol">三阶段协作与 Child3 升级意义</h3>
+  <ol>
+    <li><strong>阶段 1：<code>dispatchNestedPreScroll(dx, dy, consumed, offsetInWindow, type)</code></strong> —— 列表自己滚动前先询问父容器是否要消费（例如 <code>AppBarLayout</code> 折叠头部阶段会先吃掉全部 <code>dy</code> 并写进 <code>consumed[1]</code>）。</li>
+    <li><strong>阶段 2：自身消费（<code>scrollStep</code>）</strong> —— 用剩余位移滚动自身列表，记录已消费 <code>consumedY</code> 与未消费 <code>unconsumedY</code>（如已顶到列表边界）。</li>
+    <li><strong>阶段 3：<code>dispatchNestedScroll(..., int[] consumed)</code></strong> —— <code>Child3</code> 相比 <code>Child2</code> 最大的工程修复是新增了第 7 个输出参数 <code>consumed</code> 数组！在三层嵌套场景（如 <code>CoordinatorLayout</code> → <code>NestedScrollView</code> → <code>RecyclerView</code>）中，中间父容器消费完部分 <code>unconsumedY</code> 后会写入 <code>consumed</code>，避免同一段剩余位移被最外层祖先重复消费导致“双重加速鬼畜”。</li>
+  </ol>
+
+  <h3 id="sec-6-4-conflict">实战：ViewPager2 + 横向子 RecyclerView 精准角度防冲突方案</h3>
+  <div class="code-block">
+    <div class="code-header">
+      <div class="code-title"><span class="lang-pill lang-kotlin">Kotlin</span><span>HorizontalNestedTouchFix.kt — 零侵入 OnItemTouchListener 解决 ViewPager2 横滑冲突</span></div>
+      <button class="copy-btn" type="button">复制</button>
+    </div>
+    <pre><code data-lang="kotlin">/**
+ * 挂载到 ViewPager2 内部的横向 RecyclerView 上：
+ * - 用户明显横滑且内层在对应方向仍能滚 → 禁止外层 ViewPager2 抢事件；
+ * - 内层已滑到最左/最右边界，或用户以纵向滑动为主 → 立即放行给外层容器！
+ */
+fun RecyclerView.enableSmoothHorizontalNesting() {
+    var startX = 0f
+    var startY = 0f
+
+    addOnItemTouchListener(object : RecyclerView.OnItemTouchListener {
+        override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -&gt; {
+                    startX = e.x
+                    startY = e.y
+                    rv.parent?.requestDisallowInterceptTouchEvent(true)
+                }
+                MotionEvent.ACTION_MOVE -&gt; {
+                    val dx = e.x - startX
+                    val dy = e.y - startY
+                    if (kotlin.math.abs(dx) &gt; kotlin.math.abs(dy)) {
+                        // direction = -1 检测能否向右拖看左边，+1 检测能否向左拖看右边
+                        val direction = if (dx &gt; 0) -1 else 1
+                        val canInnerScroll = rv.canScrollHorizontally(direction)
+                        rv.parent?.requestDisallowInterceptTouchEvent(canInnerScroll)
+                    } else {
+                        rv.parent?.requestDisallowInterceptTouchEvent(false)
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -&gt; {
+                    rv.parent?.requestDisallowInterceptTouchEvent(false)
+                }
+            }
+            return false
+        }
+
+        override fun onTouchEvent(rv: RecyclerView, e: MotionEvent) = Unit
+        override fun onRequestDisallowInterceptTouchEvent(disallowIntercept: Boolean) = Unit
+    })
+}</code></pre>
+  </div>
+</section>
+
+<div class="callout tip">
+  <div class="callout-title">✅ 本章核心速记 / 实践检查清单</div>
+  <ul>
+    <li><strong>惯性对齐 VSYNC</strong>：<code>ViewFlinger</code> 借助 <code>OverScroller</code> + <code>postOnAnimation()</code> 自动适配 60/90/120Hz 刷新率，并在每帧滚完后登记 <code>GapWorker.postFromTraversal()</code>。</li>
+    <li><strong>GapWorker 预取落盘</strong>：预取完整成功的 VH 进入 L2 <code>mCachedViews</code>（免 rebind），只来得及 Create 没来得及 Bind 的进入 L4 Pool，预算不够直接返回 <code>null</code> 优雅退让。</li>
+    <li><strong>嵌套横向必做三件套</strong>：设置 <code>initialPrefetchItemCount = 向上取整(一屏可见卡数)</code> + <code>recycleChildrenOnDetach = true</code> + 共享 <code>RecycledViewPool</code>，且外层 <code>onBind</code> 同步注入内层数据。</li>
+    <li><strong>手势冲突治理</strong>：区分水平/垂直角度并配合 <code>canScrollHorizontally(direction)</code> 精准放行边界，绝不要在 <code>ACTION_MOVE</code> 盲目锁死父容器。</li>
+  </ul>
+</div>
+
+
+        <nav class="page-pager" aria-label="章节翻页">
+  <a class="pager-card" href="./05-decoration-touchhelper.html"><span class="pager-label">← 上一章</span><span class="pager-title">第 5 章：ItemDecoration 绘制引擎与 ItemTouchHelper 拖拽侧滑实战</span></a>
+  <a class="pager-card next" href="./07-animator-notify-cache.html"><span class="pager-label">下一章 →</span><span class="pager-title">第 7 章：DefaultItemAnimator 四阶段动画引擎与 notify 缓存影响分析</span></a>
+</nav>
+
+        <footer class="manual-footer">
+          <p><strong>Android RecyclerView 内核源码与 120Hz 性能优化电子书</strong> · <a href="../index.html" style="color:var(--accent);text-decoration:none;font-weight:700;">返回电子书封面与总目录</a></p>
+          <p>按 <code>⌘K</code> / <code>Ctrl+K</code> 可跨全书 10 章实时检索源码类名、架构图与踩坑点。</p>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="全书搜索">
+    <div class="search-dialog">
+      <div class="search-input-wrap">
+        <span>🔍</span>
+        <input id="search-input" type="text" data-hint="跨全书 10 章实时检索（如 tryGetViewHolder、GapWorker、Myers、StickyHeader、Inconsistency）..." placeholder="跨全书 10 章实时检索（如 tryGetViewHolder、GapWorker、Myers、StickyHeader、Inconsistency）..." autocomplete="off" />
+        <button id="search-close" class="icon-btn" type="button" style="height:28px;padding:0 10px;font-size:0.78rem;">ESC</button>
+      </div>
+      <div id="search-results" class="search-results"></div>
+    </div>
+  </div>
+
+  <button id="back-to-top" type="button" aria-label="返回顶部" title="返回顶部">↑</button>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/app.js"></script>
+  <script src="../assets/extra.js"></script>
+</body>
+</html>

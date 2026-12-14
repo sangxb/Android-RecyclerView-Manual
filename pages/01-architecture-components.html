@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light" data-font="md">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="全景解析 RecyclerView 微内核 + 五大可插拔组件解耦哲学，明确 ViewHolder 位置与生命周期契约，深挖 ConcatAdapter 多业务模块化拼装与 ViewType 隔离机制，拆解 LinearSnapHelper / PagerSnapHelper 双路径吸附源码并手写左对齐 StartSnapHelper。" />
+  <title>第 1 章：RecyclerView 五大插件化组件架构、ConcatAdapter 与 SnapHelper · RecyclerView 源码与调优电子书</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body data-base=".." data-book-id="android-recyclerview-manual" data-chapter-slug="01-architecture-components.html" data-chapter-title="第 1 章：RecyclerView 五大插件化组件架构、ConcatAdapter 与 SnapHelper">
+  <div id="reading-progress" aria-hidden="true"></div>
+
+  <header class="top-header">
+    <div class="header-left">
+      <button id="menu-btn" class="menu-btn" aria-label="打开书目导航">☰</button>
+      <a class="brand" href="../index.html">
+        <span>RecyclerView 源码与调优电子书</span>
+        <span class="brand-badge">v2.0 · 10 章电子书</span>
+      </a>
+      <span class="header-chapter-pill">第 01 / 10 章 · 五大组件与拼装</span>
+    </div>
+    <div class="header-right">
+      <button id="search-trigger" class="search-trigger" type="button" aria-label="全书搜索">
+        <span>🔍 <span class="search-text">全书搜索源码 / 踩坑...</span></span>
+        <span class="search-kbd">⌘K</span>
+      </button>
+      <button id="font-toggle" class="icon-btn" type="button" aria-label="调整字号">字号 A</button>
+      <button id="theme-toggle" class="icon-btn" type="button" aria-label="切换主题">🌙 暗黑</button>
+    </div>
+  </header>
+
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+
+  <div class="layout" id="top">
+    <aside id="sidebar" class="sidebar" aria-label="全书目录与本章大纲">
+      <div class="book-progress-bar">
+        <span>📚 阅读进度</span>
+        <strong id="book-progress-text" data-total="10">已读 0 / 10 章</strong>
+      </div>
+      <ul class="module-nav-list" style="margin-bottom:10px;padding-bottom:8px;"><li><a class="module-nav-link" href="../index.html"><span class="mod-num">📖</span><span>返回电子书封面与总目录</span></a></li></ul>
+      <details class="sidebar-part" open><summary>第一篇：插件化架构与数据驱动刷新</summary><ul><li data-track-slug="01-architecture-components.html"><a class="module-nav-link current" href="./01-architecture-components.html"><span class="mod-num">01</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">五大组件与拼装</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="02-diffutil-listadapter-payload.html"><a class="module-nav-link " href="./02-diffutil-listadapter-payload.html"><span class="mod-num">02</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">DiffUtil与Payload</span><span class="read-check" title="已阅读">✓</span></a></li></ul></details>
+      <details class="sidebar-part" open><summary>第二篇：布局管线、四级缓存与预取引擎深潜</summary><ul><li data-track-slug="03-three-step-layout-fill.html"><a class="module-nav-link " href="./03-three-step-layout-fill.html"><span class="mod-num">03</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">三步布局与填充</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="04-four-level-cache.html"><a class="module-nav-link " href="./04-four-level-cache.html"><span class="mod-num">04</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">四级缓存内核</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="05-decoration-touchhelper.html"><a class="module-nav-link " href="./05-decoration-touchhelper.html"><span class="mod-num">05</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">装饰器与拖拽</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="06-scroll-gapworker-prefetch.html"><a class="module-nav-link " href="./06-scroll-gapworker-prefetch.html"><span class="mod-num">06</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">滚动与跨帧预取</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="07-animator-notify-cache.html"><a class="module-nav-link " href="./07-animator-notify-cache.html"><span class="mod-num">07</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">动画与notify冲击</span><span class="read-check" title="已阅读">✓</span></a></li></ul></details>
+      <details class="sidebar-part" open><summary>第三篇：复杂列表架构、120Hz 调优与排障宝典</summary><ul><li data-track-slug="08-nested-pool-staggered.html"><a class="module-nav-link " href="./08-nested-pool-staggered.html"><span class="mod-num">08</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">共享池与瀑布流</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="09-120hz-perf-tuning.html"><a class="module-nav-link " href="./09-120hz-perf-tuning.html"><span class="mod-num">09</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">120Hz极限调优</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="10-jank-pitfalls-appendix.html"><a class="module-nav-link " href="./10-jank-pitfalls-appendix.html"><span class="mod-num">10</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">排障与源码索引</span><span class="read-check" title="已阅读">✓</span></a></li></ul></details>
+      <div class="sidebar-section-title" style="margin-top:12px;border-top:1px solid var(--border-color);padding-top:12px;">
+        <span>本章大纲</span>
+        <span>约 31 分钟</span>
+      </div>
+      <ul class="toc-list">
+        <li><a class="toc-link level-h2" href="#sec-1-1">1.1 RecyclerView 五大插件化组件架构与微内核哲学</a></li>
+        <li><a class="toc-link level-h3" href="#sec-1-1-vs-listview">RecyclerView vs ListView 核心架构维度的代际跨越</a></li>
+        <li><a class="toc-link level-h2" href="#sec-1-2">1.2 ViewHolder 契约：位置坐标系与完整生命周期</a></li>
+        <li><a class="toc-link level-h3" href="#sec-1-2-position-api">bindingAdapterPosition vs absoluteAdapterPosition vs layoutPosition</a></li>
+        <li><a class="toc-link level-h3" href="#sec-1-2-lifecycle">Adapter 4 大生命周期回调的精确触发边界</a></li>
+        <li><a class="toc-link level-h2" href="#sec-1-3">1.3 ConcatAdapter 多业务模块化拼装与 ViewType 隔离源码</a></li>
+        <li><a class="toc-link level-h3" href="#sec-1-3-source">源码剖析：ConcatAdapterController 与两种 ViewTypeStorage</a></li>
+        <li><a class="toc-link level-h3" href="#sec-1-3-kotlin-demo">生产级 Kotlin ConcatAdapter 拼装与 StableIdMode 选型</a></li>
+        <li><a class="toc-link level-h2" href="#sec-1-4">1.4 SnapHelper 居中吸附源码剖析与自定义左对齐实战</a></li>
+        <li><a class="toc-link level-h3" href="#sec-1-4-source">双路径吸附源码机制：OnFlingListener + OnScrollListener</a></li>
+        <li><a class="toc-link level-h3" href="#sec-1-4-linear-vs-pager">LinearSnapHelper vs PagerSnapHelper 核心差异</a></li>
+        <li><a class="toc-link level-h3" href="#sec-1-4-start-snap">实战：手写左对齐 StartSnapHelper（电商横滑楼层高频需求）</a></li>
+      </ul>
+    </aside>
+
+    <main class="main-content">
+      <div class="content-container">
+        <div class="breadcrumb">
+          <a href="../index.html">📖 全书封面</a>
+          <span>/</span>
+          <span>第 01 章 · 五大组件与拼装</span>
+          <span>·</span>
+          <span class="read-time-pill">预计阅读 31 分钟</span>
+        </div>
+
+        <section class="hero module-hero">
+          <div class="hero-tags">
+            <span class="hero-tag">第一篇 · 第 1 章</span>
+            <span class="hero-tag">AndroidX RecyclerView 1.3.2+</span><span class="hero-tag">Kotlin 实战 + Framework Java 源码</span>
+          </div>
+          <h1>第 1 章：RecyclerView 五大插件化组件架构、ConcatAdapter 与 SnapHelper</h1>
+          <p class="hero-desc">全景解析 RecyclerView 微内核 + 五大可插拔组件解耦哲学，明确 ViewHolder 位置与生命周期契约，深挖 ConcatAdapter 多业务模块化拼装与 ViewType 隔离机制，拆解 LinearSnapHelper / PagerSnapHelper 双路径吸附源码并手写左对齐 StartSnapHelper。</p>
+        </section>
+
+<div class="callout note">
+  <div class="callout-title">🎯 本章核心问题（带着问题读源码）</div>
+  <ol>
+    <li><code>RecyclerView</code> 相比传统 <code>ListView</code> 究竟做了怎样的控制反转（IoC）拆分？它自身这个“微内核”到底只负责哪几件事？</li>
+    <li>为什么 <code>getAdapterPosition()</code> 被官方废弃？在 <code>ConcatAdapter</code> 场景下，混用 <code>bindingAdapterPosition</code> 与 <code>absoluteAdapterPosition</code> 为何必崩？</li>
+    <li><code>ConcatAdapter</code> 默认开启 <code>isolateViewTypes = true</code> 时，底层 <code>IsolatedViewTypeStorage</code> 会对 <code>RecycledViewPool</code> 复用产生什么隐蔽副作用？</li>
+    <li><code>LinearSnapHelper</code> 与 <code>PagerSnapHelper</code> 是如何在完全不重写 <code>RecyclerView</code> 的前提下，同时接管“快速抛滑 Fling”与“慢速松手回弹”双路径的？</li>
+  </ol>
+</div>
+
+<!-- ==================== SECTION 1.1 ==================== -->
+<section class="doc-section" id="sec-1-1">
+  <h2>1.1 RecyclerView 五大插件化组件架构与微内核哲学</h2>
+  <p>在 Android UI 演进史上，<code>RecyclerView</code> 绝不是 <code>ListView</code> 的简单增强版，而是一次彻底的<strong>控制反转（IoC）与微内核插件化重构</strong>。传统 <code>ListView</code> 将纵向线性排版、二级视图回收、分割线绘制、Header/Footer 索引偏移、项点击监听与滚动逻辑全部硬编码在一个 4000+ 行的巨型类中，一旦业务要求横向画廊、双列瀑布流、局部删除动画或跨页面共享缓存，几乎无从下手。</p>
+  <p><code>RecyclerView</code> 彻底反其道而行之：它自身只保留一个精炼的<strong>微内核调度外壳（Core Kernel）</strong>——内部由 <code>Recycler</code>（四级缓存）、<code>AdapterHelper</code>（数据变更批处理）、<code>ChildHelper</code>（隐藏动画子项管理）、<code>ViewInfoStore</code>（布局快照存储）四大管家构成，而将<strong>数据映射、布局测量、装饰绘制、增删动画、惯性吸附</strong>五大正交变化维度全部抽离为可插拔的策略组件。</p>
+
+  <div class="diagram-card">
+    <svg viewBox="0 0 920 436" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="RecyclerView 五大插件化组件协作架构全景图">
+      <defs>
+        <marker id="ch1-arr-sky" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,1 L10,5 L0,9 z" fill="#38bdf8"/>
+        </marker>
+        <marker id="ch1-arr-em" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,1 L10,5 L0,9 z" fill="#34d399"/>
+        </marker>
+        <marker id="ch1-arr-pur" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,1 L10,5 L0,9 z" fill="#a78bfa"/>
+        </marker>
+        <marker id="ch1-arr-amb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,1 L10,5 L0,9 z" fill="#fbbf24"/>
+        </marker>
+      </defs>
+
+      <!-- Outer Shell -->
+      <rect x="16" y="14" width="888" height="408" rx="14" fill="#0f172a" stroke="#475569" stroke-width="1.5" stroke-dasharray="6 4"/>
+      <text x="34" y="38" fill="#38bdf8" font-size="13" font-weight="800" font-family="monospace">androidx.recyclerview.widget.RecyclerView (ViewGroup + NestedScrollingChild3)</text>
+
+      <!-- Central Kernel -->
+      <rect x="305" y="150" width="310" height="128" rx="12" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
+      <text x="460" y="176" text-anchor="middle" fill="#38bdf8" font-size="14" font-weight="800">微内核调度中枢 (Core Kernel)</text>
+      <rect x="322" y="190" width="132" height="34" rx="6" fill="#0f172a" stroke="#0284c7" stroke-width="1.2"/>
+      <text x="388" y="211" text-anchor="middle" fill="#e2e8f0" font-size="11.5" font-weight="700">Recycler (四级缓存)</text>
+      <rect x="466" y="190" width="132" height="34" rx="6" fill="#0f172a" stroke="#0284c7" stroke-width="1.2"/>
+      <text x="532" y="211" text-anchor="middle" fill="#e2e8f0" font-size="11.5" font-weight="700">AdapterHelper (批处理)</text>
+      <rect x="322" y="232" width="132" height="32" rx="6" fill="#0f172a" stroke="#64748b" stroke-width="1.2"/>
+      <text x="388" y="252" text-anchor="middle" fill="#cbd5e1" font-size="11">ChildHelper (隐身/索引)</text>
+      <rect x="466" y="232" width="132" height="32" rx="6" fill="#0f172a" stroke="#64748b" stroke-width="1.2"/>
+      <text x="532" y="252" text-anchor="middle" fill="#cbd5e1" font-size="11">ViewInfoStore (动画快照)</text>
+
+      <!-- Plugin 1: Adapter (Top Left) -->
+      <rect x="42" y="58" width="218" height="84" rx="10" fill="#1e1b4b" stroke="#a78bfa" stroke-width="1.8"/>
+      <text x="151" y="81" text-anchor="middle" fill="#c4b5fd" font-size="13" font-weight="800">1. Adapter &amp; ViewHolder</text>
+      <text x="151" y="101" text-anchor="middle" fill="#e2e8f0" font-size="11">数据映射 · 多 ViewType 生产</text>
+      <text x="151" y="119" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-family="monospace">onCreate / onBind / Payload</text>
+      <text x="151" y="135" text-anchor="middle" fill="#a78bfa" font-size="10">ListAdapter · ConcatAdapter</text>
+
+      <!-- Plugin 2: LayoutManager (Top Right) -->
+      <rect x="660" y="58" width="218" height="84" rx="10" fill="#064e3b" stroke="#34d399" stroke-width="1.8"/>
+      <text x="769" y="81" text-anchor="middle" fill="#6ee7b7" font-size="13" font-weight="800">2. LayoutManager</text>
+      <text x="769" y="101" text-anchor="middle" fill="#e2e8f0" font-size="11">测量 · 排版 · 滑动偏移 · 触发回收</text>
+      <text x="769" y="119" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-family="monospace">onLayoutChildren / scroll*By</text>
+      <text x="769" y="135" text-anchor="middle" fill="#34d399" font-size="10">Linear · Grid · StaggeredGrid</text>
+
+      <!-- Plugin 3: ItemDecoration (Bottom Left) -->
+      <rect x="42" y="312" width="246" height="88" rx="10" fill="#172554" stroke="#60a5fa" stroke-width="1.8"/>
+      <text x="165" y="335" text-anchor="middle" fill="#93c5fd" font-size="13" font-weight="800">3. ItemDecoration (装饰器链)</text>
+      <text x="165" y="355" text-anchor="middle" fill="#e2e8f0" font-size="11">零侵入控制间距、分割线与吸顶浮层</text>
+      <text x="165" y="373" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-family="monospace">getItemOffsets / onDraw / onDrawOver</text>
+      <text x="165" y="390" text-anchor="middle" fill="#60a5fa" font-size="10">支持多 Decoration 叠加按序渲染</text>
+
+      <!-- Plugin 4: ItemAnimator (Bottom Center) -->
+      <rect x="335" y="312" width="250" height="88" rx="10" fill="#451a03" stroke="#fbbf24" stroke-width="1.8"/>
+      <text x="460" y="335" text-anchor="middle" fill="#fde68a" font-size="13" font-weight="800">4. ItemAnimator (增删改动画)</text>
+      <text x="460" y="355" text-anchor="middle" fill="#e2e8f0" font-size="11">消费 Pre/Post 布局快照执行平滑过渡</text>
+      <text x="460" y="373" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-family="monospace">Remove → Move/Change → Add</text>
+      <text x="460" y="390" text-anchor="middle" fill="#fbbf24" font-size="10">DefaultItemAnimator / SimpleItemAnimator</text>
+
+      <!-- Plugin 5: SnapHelper & Prefetch (Bottom Right) -->
+      <rect x="632" y="312" width="246" height="88" rx="10" fill="#3b0764" stroke="#e879f9" stroke-width="1.8"/>
+      <text x="755" y="335" text-anchor="middle" fill="#f5d0fe" font-size="13" font-weight="800">5. SnapHelper &amp; GapWorker</text>
+      <text x="755" y="355" text-anchor="middle" fill="#e2e8f0" font-size="11">惯性拦截吸附对齐 · 帧间 VSYNC 预取</text>
+      <text x="755" y="373" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-family="monospace">OnFlingListener / SmoothScroller</text>
+      <text x="755" y="390" text-anchor="middle" fill="#e879f9" font-size="10">LinearSnapHelper / PagerSnapHelper</text>
+
+      <!-- Connecting Arrows -->
+      <path d="M 260 112 L 330 150" fill="none" stroke="#a78bfa" stroke-width="2" marker-end="url(#ch1-arr-pur)"/>
+      <text x="274" y="114" fill="#c4b5fd" font-size="10" font-weight="700">生产/绑定</text>
+
+      <path d="M 660 112 L 590 150" fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#ch1-arr-em)"/>
+      <text x="610" y="114" fill="#6ee7b7" font-size="10" font-weight="700">索取/回收 VH</text>
+
+      <path d="M 355 278 L 220 312" fill="none" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#ch1-arr-sky)"/>
+      <text x="248" y="292" fill="#7dd3fc" font-size="10" font-weight="700">measure/draw 回调</text>
+
+      <path d="M 460 278 L 460 312" fill="none" stroke="#fbbf24" stroke-width="1.8" marker-end="url(#ch1-arr-amb)"/>
+      <text x="468" y="299" fill="#fde68a" font-size="10" font-weight="700">Step3 触发</text>
+
+      <path d="M 565 278 L 700 312" fill="none" stroke="#a78bfa" stroke-width="1.8" marker-end="url(#ch1-arr-pur)"/>
+      <text x="646" y="292" fill="#f5d0fe" font-size="10" font-weight="700">ViewFlinger / Prefetch</text>
+
+      <!-- Top External Input -->
+      <rect x="340" y="58" width="240" height="50" rx="8" fill="#0c4a6e" stroke="#38bdf8" stroke-width="1.5"/>
+      <text x="460" y="79" text-anchor="middle" fill="#e0f2fe" font-size="12" font-weight="700">输入事件 &amp; 帧驱动信号</text>
+      <text x="460" y="97" text-anchor="middle" fill="#7dd3fc" font-size="10.5">MotionEvent · Choreographer VSYNC</text>
+      <path d="M 460 108 L 460 150" fill="none" stroke="#38bdf8" stroke-width="2" marker-end="url(#ch1-arr-sky)"/>
+    </svg>
+    <div class="diagram-caption">图 1-1：RecyclerView 微内核 + 五大可插拔组件协作架构全景图</div>
+  </div>
+
+  <h3 id="sec-1-1-vs-listview">RecyclerView vs ListView 核心架构维度的代际跨越</h3>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>架构维度</th>
+          <th>传统 ListView (AbsListView)</th>
+          <th>AndroidX RecyclerView</th>
+          <th>工程收益</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>布局策略</strong></td>
+          <td>硬编码纵向单列列表，不支持横向、网格与瀑布流</td>
+          <td>完全委托 <code>LayoutManager</code>（Linear / Grid / Staggered / 自定义）</td>
+          <td>运行时可动态切换单列/双列，无需重建 Adapter</td>
+        </tr>
+        <tr>
+          <td><strong>缓存机制</strong></td>
+          <td>2 级缓存（<code>ActiveViews</code> + <code>ScrapViews</code>），缓存的是裸 <code>View</code>，需业务手写 <code>setTag</code> ViewHolder</td>
+          <td>4 级缓存（Scrap / CachedViews / Extension / Pool），缓存对象直接是带状态机的 <code>ViewHolder</code></td>
+          <td>免 rebind 微幅回滑、跨页面共享 Pool、强制 ViewHolder 规范</td>
+        </tr>
+        <tr>
+          <td><strong>局部更新</strong></td>
+          <td>仅有全量 <code>notifyDataSetChanged()</code></td>
+          <td>支持 <code>notifyItem*</code> + <code>Payload</code> + Myers <code>DiffUtil</code> + 预测性动画</td>
+          <td>彻底消除整屏重绑与白闪，精准更新单个子 View</td>
+        </tr>
+        <tr>
+          <td><strong>装饰与分割线</strong></td>
+          <td>仅支持水平 <code>divider</code> Drawable，加 Header 会污染全表 position</td>
+          <td><code>ItemDecoration</code> 装饰器链，支持任意方向间距、底图与吸顶浮层</td>
+          <td>零侵入 Item XML，position 坐标系保持纯净</td>
+        </tr>
+        <tr>
+          <td><strong>嵌套滑动与高刷</strong></td>
+          <td>不支持标准嵌套滑动，无法与 <code>CoordinatorLayout</code> 协同</td>
+          <td>原生实现 <code>NestedScrollingChild3</code> + <code>GapWorker</code> VSYNC 跨帧预取</td>
+          <td>丝滑联动折叠标题栏、ViewPager2 与 120Hz 高刷屏</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout source">
+    <div class="callout-title">🔍 架构洞见：RecyclerView 从不自己决定子 View 的坐标</div>
+    <p>通读 <code>RecyclerView.java</code>（13000+ 行）会发现一个贯穿始终的铁律：<code>RecyclerView</code> 自身既不知道第 <code>i</code> 个 Item 应该画在屏幕哪里，也不知道当前一屏能塞进几个 Item。每当需要排版时，它把 <code>mRecycler</code>（缓存管家）与 <code>mState</code>（当前状态机快照）打包递给 <code>mLayout.onLayoutChildren(mRecycler, mState)</code>；每当手指拖过 <code>dy</code> 像素时，它只负责分发嵌套滑动、驱动 <code>ViewFlinger</code>，具体移动哪些子 View、把谁滑出屏幕回收、从哪里补进新卡片，全部委派给 <code>mLayout.scrollVerticallyBy(dy, mRecycler, mState)</code>。</p>
+  </div>
+</section>
+
+<!-- ==================== SECTION 1.2 ==================== -->
+<section class="doc-section" id="sec-1-2">
+  <h2>1.2 ViewHolder 契约：位置坐标系与完整生命周期</h2>
+  <p><code>ViewHolder</code> 远不止是一个“缓存 <code>findViewById</code> 引用的 POJO”。在 <code>RecyclerView</code> 内核中，<code>ViewHolder</code> 是四级缓存、预测性动画和跨帧预取的<strong>第一公民（First-Class Citizen）</strong>：内部携带着 <code>mPosition</code>、<code>mOldPosition</code>、<code>mPreLayoutPosition</code>、<code>mItemId</code>、<code>mItemViewType</code>、<code>mFlags</code>（位标志状态机）、<code>mUnmodifiedPayloads</code> 以及 <code>mNestedRecyclerView</code> 弱引用。</p>
+
+  <h3 id="sec-1-2-position-api">bindingAdapterPosition vs absoluteAdapterPosition vs layoutPosition</h3>
+  <p>从 <code>RecyclerView 1.2.0</code> 起，旧版 <code>getAdapterPosition()</code> 被正式标记 <code>@Deprecated</code>，拆分为语义绝对无歧义的两个属性——这是使用 <code>ConcatAdapter</code> 时最容易踩坑的分水岭：</p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>API 属性</th>
+          <th>坐标系语义</th>
+          <th>典型使用场景</th>
+          <th>常见踩坑警示</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>bindingAdapterPosition</code></td>
+          <td>相对于<strong>绑定该 ViewHolder 的子 Adapter 自身</strong>的局部索引</td>
+          <td>子 Adapter 内部点击事件调用 <code>getItem(pos)</code>、局部删除/更新</td>
+          <td>在动画删除瞬间或刚调 <code>notifyDataSetChanged()</code> 后可能返回 <code>NO_POSITION (-1)</code>，<strong>必须判空校验！</strong></td>
+        </tr>
+        <tr>
+          <td><code>absoluteAdapterPosition</code></td>
+          <td>相对于<strong>顶层 <code>RecyclerView.adapter</code></strong>（如整个 <code>ConcatAdapter</code>）的全局索引</td>
+          <td><code>smoothScrollToPosition()</code>、<code>ItemDecoration</code> 判断全表首尾、全局曝光序号埋点</td>
+          <td>绝对不可拿去索引子 Adapter 内部的 <code>List</code>，否则一旦前面拼了 Header 子 Adapter 必然 <code>IndexOutOfBoundsException</code></td>
+        </tr>
+        <tr>
+          <td><code>layoutPosition</code></td>
+          <td>上一次 <code>onLayout</code> 完成后的屏幕视觉布局位置</td>
+          <td>仅在需要与屏幕上当前可见顺序严格对齐时（如 <code>LayoutManager</code> 内部）</td>
+          <td>调用 <code>notifyItemInserted</code> 之后、下一帧 VSYNC <code>onLayout</code> 之前，与真实数据源位置存在 &lt;16ms 的短暂错位</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 id="sec-1-2-lifecycle">Adapter 4 大生命周期回调的精确触发边界</h3>
+  <p>很多视频流内存泄漏、自动起播错乱或曝光埋点失准，都源于混淆了 <code>onViewAttachedToWindow</code>、<code>onViewDetachedFromWindow</code> 与 <code>onViewRecycled</code> 的触发时机：</p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Adapter 回调方法</th>
+          <th>源码精确触发点</th>
+          <th>是否受 L2 <code>mCachedViews</code> 影响</th>
+          <th>最佳工程职责</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>onViewAttachedToWindow(holder)</code></td>
+          <td>子 View 进入屏幕可见区被 <code>addView</code> 挂到 Window 时</td>
+          <td>从 L2 回滑进屏幕<strong>会触发</strong></td>
+          <td>曝光埋点计时起点、可见区视频播放器自动起播检查、恢复 Lottie 动画</td>
+        </tr>
+        <tr>
+          <td><code>onViewDetachedFromWindow(holder)</code></td>
+          <td>子 View 滑出可见区被移出（无论是去 L2 还是 L4）或整表离屏</td>
+          <td>滑进 L2 时<strong>立即触发</strong></td>
+          <td><strong>立刻暂停视频/音频播放、停止属性动画、上报单次曝光结束</strong></td>
+        </tr>
+        <tr>
+          <td><code>onViewRecycled(holder)</code></td>
+          <td>仅当 VH 被清洗降级写入 <strong>L4 <code>RecycledViewPool</code></strong>（<code>addViewHolderToRecycledViewPool</code>）</td>
+          <td>留在 L2 期间<strong>完全不触发！</strong></td>
+          <td>释放重型图片请求（<code>Glide.clear()</code>）、取消绑定在 VH 上的协程 Job、重置复杂子状态</td>
+        </tr>
+        <tr>
+          <td><code>onFailedToRecycleView(holder)</code></td>
+          <td>VH 带有 <code>hasTransientState == true</code>（如正在跑 <code>ViewPropertyAnimator</code>）导致拒绝进池</td>
+          <td>拒绝入 L2/L4 前触发</td>
+          <td>手动 <code>holder.itemView.animate().cancel()</code> 清除瞬态动画并返回 <code>true</code> 允许强行回收，避免视图泄漏</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ==================== SECTION 1.3 ==================== -->
+<section class="doc-section" id="sec-1-3">
+  <h2>1.3 ConcatAdapter 多业务模块化拼装与 ViewType 隔离源码</h2>
+  <p>在大型电商首页、短视频详情页（顶部 Banner + 金刚区入口 + 活动楼层 + 主 Feed 流 + 底部加载状态 Footer）中，传统单 Adapter 方案把所有业务堆在一个上千行的巨型类里，<code>when (viewType)</code> 臃肿不堪且无法跨页面复用。<code>ConcatAdapter</code>（原名 <code>MergeAdapter</code>）支持将多个完全独立开发的子 <code>Adapter</code> 按顺序无痛拼装进同一个 <code>RecyclerView</code>。</p>
+
+  <h3 id="sec-1-3-source">源码剖析：ConcatAdapterController 与两种 ViewTypeStorage</h3>
+  <p><code>ConcatAdapter</code> 并不拷贝合并子列表的数据，而是通过内部核心协调器 <code>ConcatAdapterController</code> 维护一组 <code>NestedAdapterWrapper</code> 包装器，在每次 <code>getItemViewType()</code>、<code>onCreateViewHolder()</code>、<code>onBindViewHolder()</code> 与子 Adapter 局部 <code>notify*</code> 时，实时完成 <strong>Local Position ↔ Global Position</strong> 以及 <strong>Local ViewType ↔ Global ViewType</strong> 的双向映射。</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <div class="code-title"><span class="lang-pill lang-java">Java</span><span>androidx.recyclerview.widget.ConcatAdapterController — 局部索引与 ViewType 路由核心</span></div>
+      <button class="copy-btn" type="button">复制</button>
+    </div>
+    <pre><code data-lang="java">// 1. 根据全局 position 查找归属的 NestedAdapterWrapper 与局部索引 localPosition
+@NonNull
+private WrapperAndPosition findWrapperAndLocalPosition(int globalPosition) {
+    WrapperAndPosition result = mReusableHolder.mInUse
+            ? new WrapperAndPosition() : mReusableHolder;
+    int localPosition = globalPosition;
+    for (NestedAdapterWrapper wrapper : mWrappers) {
+        if (wrapper.getCachedItemCount() &gt; localPosition) {
+            result.mWrapper = wrapper;
+            result.mLocalPosition = localPosition;
+            break;
+        }
+        localPosition -= wrapper.getCachedItemCount();
+    }
+    return result;
+}
+
+// 2. 通过 ViewTypeStorage 将子 Adapter 的局部 viewType 转为全局 globalViewType
+public int getItemViewType(int globalPosition) {
+    WrapperAndPosition wrapperAndPos = findWrapperAndLocalPosition(globalPosition);
+    int itemViewType = wrapperAndPos.mWrapper.getItemViewType(wrapperAndPos.mLocalPosition);
+    releaseWrapperAndPosition(wrapperAndPos);
+    return itemViewType;
+}
+
+// 3. 创建 ViewHolder 时反向查回对应子 Wrapper
+public ViewHolder onCreateViewHolder(ViewGroup parent, int globalViewType) {
+    NestedAdapterWrapper wrapper = mViewTypeStorage.getWrapperForGlobalType(globalViewType);
+    return wrapper.onCreateViewHolder(parent, globalViewType);
+}</code></pre>
+  </div>
+
+  <div class="callout warn">
+    <div class="callout-title">⚠️ 性能暗坑：isolateViewTypes = true 对 RecycledViewPool 复用的影响</div>
+    <p>打开 <code>ViewTypeStorage.java</code> 可见截然不同的两种底层实现：</p>
+    <ul>
+      <li><strong><code>IsolatedViewTypeStorage</code>（默认，<code>isolateViewTypes = true</code>）</strong>：每个子 Adapter 返回的每个局部 <code>viewType</code> 都会被分配一个自增的全局 ID（<code>mNextViewType++</code>）。哪怕 <code>RecommendAdapter</code> 与 <code>AdCardAdapter</code> 使用了<strong>完全一模一样的 XML 布局与 ViewHolder 类</strong>，它们在 <code>RecycledViewPool</code> 中也被拆成两个隔离桶，<strong>无法互相复用</strong>！并且如果你配合 ViewPager2 共享 <code>RecycledViewPool</code>（第 8 章），每个 Tab 各自 <code>new ConcatAdapter()</code> 都会自增出不同映射表，直接导致共享池彻底错乱崩溃！</li>
+      <li><strong><code>SharedIdRangeViewTypeStorage</code>（<code>isolateViewTypes = false</code>）</strong>：直接把子 Adapter 返回的 <code>viewType</code> 原样透传为全局 <code>viewType</code>，让不同子 Adapter 甚至不同 Tab 共享同一个 <code>RecycledViewPool</code> 桶。<strong>团队硬性规范</strong>：关闭隔离时，所有子 Adapter 必须统一使用 <code>R.layout.item_xxx</code> 这类全局唯一资源 ID 作为 <code>viewType</code>，杜绝 <code>0 / 1 / 2</code> 魔数撞车。</li>
+    </ul>
+  </div>
+
+  <h3 id="sec-1-3-kotlin-demo">生产级 Kotlin ConcatAdapter 拼装与 StableIdMode 选型</h3>
+  <div class="code-block">
+    <div class="code-header">
+      <div class="code-title"><span class="lang-pill lang-kotlin">Kotlin</span><span>HomeFeedAssembly.kt — 电商首页多业务模块 ConcatAdapter 拼装</span></div>
+      <button class="copy-btn" type="button">复制</button>
+    </div>
+    <pre><code data-lang="kotlin">// 方案 A：异构业务模块快速拼装（彼此不共享 ViewHolder，隔离防撞车）
+val isolatedConfig = ConcatAdapter.Config.Builder()
+    .setIsolateViewTypes(true)
+    .setStableIdMode(ConcatAdapter.Config.StableIdMode.NO_STABLE_IDS)
+    .build()
+
+// 方案 B：跨子 Adapter / 跨 Tab 共享 RecycledViewPool（强约定使用 R.layout.xxx 作为 viewType）
+val sharedConfig = ConcatAdapter.Config.Builder()
+    .setIsolateViewTypes(false)
+    .setStableIdMode(ConcatAdapter.Config.StableIdMode.ISOLATED_STABLE_IDS)
+    .build()
+
+val concatAdapter = ConcatAdapter(
+    sharedConfig,
+    bannerAdapter,       // 业务模块 1：顶部轮播图
+    categoryGridAdapter, // 业务模块 2：金刚区入口
+    pinnedFeedAdapter,   // 业务模块 3：置顶卡片区
+    mainFeedAdapter,     // 业务模块 4：主 Feed ListAdapter（与置顶区共享卡片 ViewHolder！）
+    loadStateFooter      // 业务模块 5：底部加载中 / 失败重试 / 到底 Footer
+)
+
+recyclerView.adapter = concatAdapter
+
+// 动态热插拔：例如活动下线时，直接移除某个子 Adapter，ConcatAdapter 自动派发精准 RangeRemoved 动画
+concatAdapter.removeAdapter(bannerAdapter)</code></pre>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>StableIdMode</th>
+          <th>底层映射实现与前置要求</th>
+          <th>典型适用场景</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>NO_STABLE_IDS</code>（默认）</td>
+          <td>忽略所有子 Adapter 的 <code>getItemId()</code>，整体 <code>hasStableIds() == false</code></td>
+          <td>绝大多数使用 <code>ListAdapter + DiffUtil</code> 的现代列表</td>
+        </tr>
+        <tr>
+          <td><code>ISOLATED_STABLE_IDS</code></td>
+          <td>要求每个子 Adapter 均 <code>setHasStableIds(true)</code>；内部用 <code>LongSparseArray</code> 映射局部 ID → 全局唯一 ID</td>
+          <td>各子 Adapter 各自使用自增主键（ID 可能重叠），又需要 Stable ID 复用保护</td>
+        </tr>
+        <tr>
+          <td><code>SHARED_STABLE_IDS</code></td>
+          <td>直接透传子 Adapter 的 <code>getItemId()</code> 不做映射，支持同一 Item 跨子 Adapter 平滑迁移动画</td>
+          <td>全局采用 Snowflake ID，且需要“置顶区 ↔ 普通区”跨 Adapter 位移动画的业务</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ==================== SECTION 1.4 ==================== -->
+<section class="doc-section" id="sec-1-4">
+  <h2>1.4 SnapHelper 居中吸附源码剖析与自定义左对齐实战</h2>
+  <p>无论是横向卡片画廊、日历滚轮还是类似抖音的全屏上下翻页（<code>ViewPager2</code> 底层正是 <code>RecyclerView + LinearLayoutManager + PagerSnapHelper</code>），核心吸附能力都由 <code>SnapHelper</code> 提供。最精妙之处在于它<strong>完全没有继承或侵入 <code>RecyclerView</code></strong>，仅靠挂载两个标准监听器便无缝接管了所有滚动终点。</p>
+
+  <h3 id="sec-1-4-source">双路径吸附源码机制：OnFlingListener + OnScrollListener</h3>
+  <p>执行 <code>snapHelper.attachToRecyclerView(recyclerView)</code> 后，<code>SnapHelper</code> 建立起两条互补的对齐通道：</p>
+  <ol>
+    <li><strong>惯性抛滑路径（快速甩手 Fling）</strong>：手指快速滑动松手后，<code>RecyclerView.fling()</code> 会优先询问 <code>mOnFlingListener.onFling(vx, vy)</code>。<code>SnapHelper</code> 判断速度超过 <code>minFlingVelocity</code> 后截获该事件，调用 <code>findTargetSnapPosition(lm, vx, vy)</code> 预测目标索引，创建 <code>LinearSmoothScroller</code> 并启动 <code>layoutManager.startSmoothScroll()</code>；当目标 View 进入屏幕，<code>onTargetFound()</code> 回调 <code>calculateDistanceToFinalSnap()</code> 计算剩余精确像素差并减速停稳。</li>
+    <li><strong>慢速拖拽松手路径（未达 Fling 速度阈值）</strong>：手指缓慢拖动到半截松手，不触发 <code>onFling</code>，但 <code>OnScrollListener</code> 在滚动停止（<code>SCROLL_STATE_IDLE</code>）且之前有过真实位移（<code>mScrolled == true</code>）时，触发 <code>snapToTargetExistingView()</code>，调用 <code>findSnapView()</code> 找出离对齐基准线最近的可见项，通过 <code>smoothScrollBy(dx, dy)</code> 轻柔回弹归位。</li>
+  </ol>
+
+  <div class="code-block">
+    <div class="code-header">
+      <div class="code-title"><span class="lang-pill lang-java">Java</span><span>androidx.recyclerview.widget.SnapHelper — 惯性拦截与平滑对齐源码精读</span></div>
+      <button class="copy-btn" type="button">复制</button>
+    </div>
+    <pre><code data-lang="java">// 通道 1：拦截 RecyclerView 的 Fling 惯性抛滑
+@Override
+public boolean onFling(int velocityX, int velocityY) {
+    RecyclerView.LayoutManager layoutManager = mRecyclerView.getLayoutManager();
+    if (layoutManager == null || mRecyclerView.getAdapter() == null) return false;
+    int minFlingVelocity = mRecyclerView.getMinFlingVelocity();
+    return (Math.abs(velocityY) &gt; minFlingVelocity || Math.abs(velocityX) &gt; minFlingVelocity)
+            &amp;&amp; snapFromFling(layoutManager, velocityX, velocityY);
+}
+
+private boolean snapFromFling(@NonNull RecyclerView.LayoutManager layoutManager,
+        int velocityX, int velocityY) {
+    // 前置契约：LayoutManager 必须实现 ScrollVectorProvider 才能提供滚动方向向量
+    if (!(layoutManager instanceof RecyclerView.SmoothScroller.ScrollVectorProvider)) {
+        return false;
+    }
+    RecyclerView.SmoothScroller smoothScroller = createScroller(layoutManager);
+    if (smoothScroller == null) return false;
+
+    int targetPosition = findTargetSnapPosition(layoutManager, velocityX, velocityY);
+    if (targetPosition == RecyclerView.NO_POSITION) return false;
+
+    smoothScroller.setTargetPosition(targetPosition);
+    layoutManager.startSmoothScroll(smoothScroller);
+    return true; // 消费 Fling，阻断原生 ViewFlinger 自由滑行
+}
+
+// 通道 2：慢速拖拽松手归位（由内部 mScrollListener 在 SCROLL_STATE_IDLE 触发）
+void snapToTargetExistingView() {
+    RecyclerView.LayoutManager layoutManager = mRecyclerView.getLayoutManager();
+    if (layoutManager == null) return;
+    View snapView = findSnapView(layoutManager);
+    if (snapView == null) return;
+    int[] snapDistance = calculateDistanceToFinalSnap(layoutManager, snapView);
+    if (snapDistance[0] != 0 || snapDistance[1] != 0) {
+        mRecyclerView.smoothScrollBy(snapDistance[0], snapDistance[1]);
+    }
+}</code></pre>
+  </div>
+
+  <h3 id="sec-1-4-linear-vs-pager">LinearSnapHelper vs PagerSnapHelper 核心差异</h3>
+  <ul>
+    <li><strong><code>LinearSnapHelper</code></strong>：在 <code>findTargetSnapPosition()</code> 中先通过 <code>OverScroller</code> 算出惯性能滑行的总像素距离，再除以平均单 Item 宽度得出跨越的格数 <code>deltaJump</code> —— 因此大力一甩可以<strong>一次跨越多张卡片</strong>再居中吸附，适合横向多图画廊。</li>
+    <li><strong><code>PagerSnapHelper</code></strong>：忽略 Fling 力度大小，只看滑动方向（正/负），强制目标索引最多 <strong><code>±1</code> 页</strong>（且覆写 <code>calculateTimeForScrolling</code> 将最大翻页时长封顶在 <code>100ms</code>，手感清脆利落），专为整屏翻页设计。</li>
+  </ul>
+
+  <h3 id="sec-1-4-start-snap">实战：手写左对齐 StartSnapHelper（电商横滑楼层高频需求）</h3>
+  <p>官方自带的两种 <code>SnapHelper</code> 都只支持<strong>居中对齐</strong>。业务中更常见的是“每张卡片左边缘吸附到容器 <code>paddingStart</code>”，且当滑到最后一张完全露出时不强制往回拉扯。基于 <code>OrientationHelper</code> 仅需 45 行 Kotlin 即可优雅实现：</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <div class="code-title"><span class="lang-pill lang-kotlin">Kotlin</span><span>StartSnapHelper.kt — 生产级左对齐横向吸附（兼容 Decoration 与末项贴右）</span></div>
+      <button class="copy-btn" type="button">复制</button>
+    </div>
+    <pre><code data-lang="kotlin">class StartSnapHelper : LinearSnapHelper() {
+
+    private var horizontalHelper: OrientationHelper? = null
+
+    override fun calculateDistanceToFinalSnap(
+        layoutManager: RecyclerView.LayoutManager,
+        targetView: View
+    ): IntArray {
+        val out = IntArray(2)
+        if (layoutManager.canScrollHorizontally()) {
+            val helper = getHorizontalHelper(layoutManager)
+            // getDecoratedStart 会自动把 ItemDecoration 的 left offset 算进来
+            out[0] = helper.getDecoratedStart(targetView) - helper.startAfterPadding
+        }
+        return out
+    }
+
+    override fun findSnapView(layoutManager: RecyclerView.LayoutManager): View? {
+        if (layoutManager !is LinearLayoutManager) return super.findSnapView(layoutManager)
+        val firstVisible = layoutManager.findFirstVisibleItemPosition()
+        if (firstVisible == RecyclerView.NO_POSITION) return null
+
+        // 关键体验细节：若最后一项已完全露出，返回 null 不强行拉回，避免末项无法贴右展示
+        val isLastComplete =
+            layoutManager.findLastCompletelyVisibleItemPosition() == layoutManager.itemCount - 1
+        if (isLastComplete) return null
+
+        val firstChild = layoutManager.findViewByPosition(firstVisible) ?: return null
+        val helper = getHorizontalHelper(layoutManager)
+        // 首项露出超过自身一半宽度 → 吸附回首项；否则顺势吸附到下一项
+        return if (helper.getDecoratedEnd(firstChild) &gt;= helper.getDecoratedMeasurement(firstChild) / 2) {
+            firstChild
+        } else {
+            layoutManager.findViewByPosition(firstVisible + 1)
+        }
+    }
+
+    private fun getHorizontalHelper(lm: RecyclerView.LayoutManager): OrientationHelper {
+        if (horizontalHelper == null || horizontalHelper?.layoutManager !== lm) {
+            horizontalHelper = OrientationHelper.createHorizontalHelper(lm)
+        }
+        return horizontalHelper!!
+    }
+}</code></pre>
+  </div>
+</section>
+
+<div class="callout tip">
+  <div class="callout-title">✅ 本章核心速记 / 实践检查清单</div>
+  <ul>
+    <li><strong>职责边界</strong>：<code>RecyclerView</code> 自身只管“调度 + 四级缓存”，排版交给 <code>LayoutManager</code>、装饰交给 <code>ItemDecoration</code>、动画交给 <code>ItemAnimator</code>、吸附交给 <code>SnapHelper</code>。</li>
+    <li><strong>位置契约</strong>：子 Adapter 内部点击永远用 <code>bindingAdapterPosition</code> 并校验 <code>!= RecyclerView.NO_POSITION</code>；跨子 Adapter 滚动/埋点才用 <code>absoluteAdapterPosition</code>。</li>
+    <li><strong>生命周期</strong>：暂停视频/动画放 <code>onViewDetachedFromWindow</code>；释放图片请求/协程放 <code>onViewRecycled</code>（因为停留在 L2 缓存时不会触发 <code>onViewRecycled</code>）。</li>
+    <li><strong>ConcatAdapter</strong>：若需跨子 Adapter 或跨 Tab 共享 <code>RecycledViewPool</code>，必须设 <code>isolateViewTypes = false</code> 并统一用 <code>R.layout.xxx</code> 作为全局 <code>viewType</code>。</li>
+  </ul>
+</div>
+
+
+        <nav class="page-pager" aria-label="章节翻页">
+  <a class="pager-card" href="../index.html"><span class="pager-label">← 返回电子书封面</span><span class="pager-title">全书目录总览</span></a>
+  <a class="pager-card next" href="./02-diffutil-listadapter-payload.html"><span class="pager-label">下一章 →</span><span class="pager-title">第 2 章：DiffUtil Myers 差分算法、ListAdapter 与 Payload 局部无闪烁刷新</span></a>
+</nav>
+
+        <footer class="manual-footer">
+          <p><strong>Android RecyclerView 内核源码与 120Hz 性能优化电子书</strong> · <a href="../index.html" style="color:var(--accent);text-decoration:none;font-weight:700;">返回电子书封面与总目录</a></p>
+          <p>按 <code>⌘K</code> / <code>Ctrl+K</code> 可跨全书 10 章实时检索源码类名、架构图与踩坑点。</p>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="全书搜索">
+    <div class="search-dialog">
+      <div class="search-input-wrap">
+        <span>🔍</span>
+        <input id="search-input" type="text" data-hint="跨全书 10 章实时检索（如 tryGetViewHolder、GapWorker、Myers、StickyHeader、Inconsistency）..." placeholder="跨全书 10 章实时检索（如 tryGetViewHolder、GapWorker、Myers、StickyHeader、Inconsistency）..." autocomplete="off" />
+        <button id="search-close" class="icon-btn" type="button" style="height:28px;padding:0 10px;font-size:0.78rem;">ESC</button>
+      </div>
+      <div id="search-results" class="search-results"></div>
+    </div>
+  </div>
+
+  <button id="back-to-top" type="button" aria-label="返回顶部" title="返回顶部">↑</button>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/app.js"></script>
+  <script src="../assets/extra.js"></script>
+</body>
+</html>

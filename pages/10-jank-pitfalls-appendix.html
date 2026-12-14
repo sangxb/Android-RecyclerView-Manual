@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light" data-font="md">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="提供 120Hz 掉帧 4 维诊断决策树与 Perfetto 实战 SOP，收录可按症状多维筛选的 Top 18 线上高频踩坑（含 Inconsistency detected 崩溃根治）、20 个核心源码类精确断点索引表与 8 题架构师级深度 QA。" />
+  <title>第 10 章：120Hz 掉帧诊断树、Top 18 线上踩坑与 20 类源码索引 · RecyclerView 源码与调优电子书</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body data-base=".." data-book-id="android-recyclerview-manual" data-chapter-slug="10-jank-pitfalls-appendix.html" data-chapter-title="第 10 章：120Hz 掉帧诊断树、Top 18 线上踩坑与 20 类源码索引">
+  <div id="reading-progress" aria-hidden="true"></div>
+
+  <header class="top-header">
+    <div class="header-left">
+      <button id="menu-btn" class="menu-btn" aria-label="打开书目导航">☰</button>
+      <a class="brand" href="../index.html">
+        <span>RecyclerView 源码与调优电子书</span>
+        <span class="brand-badge">v2.0 · 10 章电子书</span>
+      </a>
+      <span class="header-chapter-pill">第 10 / 10 章 · 排障与源码索引</span>
+    </div>
+    <div class="header-right">
+      <button id="search-trigger" class="search-trigger" type="button" aria-label="全书搜索">
+        <span>🔍 <span class="search-text">全书搜索源码 / 踩坑...</span></span>
+        <span class="search-kbd">⌘K</span>
+      </button>
+      <button id="font-toggle" class="icon-btn" type="button" aria-label="调整字号">字号 A</button>
+      <button id="theme-toggle" class="icon-btn" type="button" aria-label="切换主题">🌙 暗黑</button>
+    </div>
+  </header>
+
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+
+  <div class="layout" id="top">
+    <aside id="sidebar" class="sidebar" aria-label="全书目录与本章大纲">
+      <div class="book-progress-bar">
+        <span>📚 阅读进度</span>
+        <strong id="book-progress-text" data-total="10">已读 0 / 10 章</strong>
+      </div>
+      <ul class="module-nav-list" style="margin-bottom:10px;padding-bottom:8px;"><li><a class="module-nav-link" href="../index.html"><span class="mod-num">📖</span><span>返回电子书封面与总目录</span></a></li></ul>
+      <details class="sidebar-part" open><summary>第一篇：插件化架构与数据驱动刷新</summary><ul><li data-track-slug="01-architecture-components.html"><a class="module-nav-link " href="./01-architecture-components.html"><span class="mod-num">01</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">五大组件与拼装</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="02-diffutil-listadapter-payload.html"><a class="module-nav-link " href="./02-diffutil-listadapter-payload.html"><span class="mod-num">02</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">DiffUtil与Payload</span><span class="read-check" title="已阅读">✓</span></a></li></ul></details>
+      <details class="sidebar-part" open><summary>第二篇：布局管线、四级缓存与预取引擎深潜</summary><ul><li data-track-slug="03-three-step-layout-fill.html"><a class="module-nav-link " href="./03-three-step-layout-fill.html"><span class="mod-num">03</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">三步布局与填充</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="04-four-level-cache.html"><a class="module-nav-link " href="./04-four-level-cache.html"><span class="mod-num">04</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">四级缓存内核</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="05-decoration-touchhelper.html"><a class="module-nav-link " href="./05-decoration-touchhelper.html"><span class="mod-num">05</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">装饰器与拖拽</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="06-scroll-gapworker-prefetch.html"><a class="module-nav-link " href="./06-scroll-gapworker-prefetch.html"><span class="mod-num">06</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">滚动与跨帧预取</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="07-animator-notify-cache.html"><a class="module-nav-link " href="./07-animator-notify-cache.html"><span class="mod-num">07</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">动画与notify冲击</span><span class="read-check" title="已阅读">✓</span></a></li></ul></details>
+      <details class="sidebar-part" open><summary>第三篇：复杂列表架构、120Hz 调优与排障宝典</summary><ul><li data-track-slug="08-nested-pool-staggered.html"><a class="module-nav-link " href="./08-nested-pool-staggered.html"><span class="mod-num">08</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">共享池与瀑布流</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="09-120hz-perf-tuning.html"><a class="module-nav-link " href="./09-120hz-perf-tuning.html"><span class="mod-num">09</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">120Hz极限调优</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="10-jank-pitfalls-appendix.html"><a class="module-nav-link current" href="./10-jank-pitfalls-appendix.html"><span class="mod-num">10</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">排障与源码索引</span><span class="read-check" title="已阅读">✓</span></a></li></ul></details>
+      <div class="sidebar-section-title" style="margin-top:12px;border-top:1px solid var(--border-color);padding-top:12px;">
+        <span>本章大纲</span>
+        <span>约 32 分钟</span>
+      </div>
+      <ul class="toc-list">
+        <li><a class="toc-link level-h2" href="#sec-10-1">10.1 120Hz (8.33ms/帧) 掉帧 4 维诊断决策树与排障 SOP</a></li>
+        <li><a class="toc-link level-h2" href="#sec-10-2">10.2 线上高频踩坑 Top 18（按症状多维实时筛选）</a></li>
+        <li><a class="toc-link level-h2" href="#sec-10-3">10.3 20 个核心源码类精确断点索引表</a></li>
+        <li><a class="toc-link level-h2" href="#sec-10-4">10.4 架构师级高频深度 QA（8 题精解）</a></li>
+      </ul>
+    </aside>
+
+    <main class="main-content">
+      <div class="content-container">
+        <div class="breadcrumb">
+          <a href="../index.html">📖 全书封面</a>
+          <span>/</span>
+          <span>第 10 章 · 排障与源码索引</span>
+          <span>·</span>
+          <span class="read-time-pill">预计阅读 32 分钟</span>
+        </div>
+
+        <section class="hero module-hero">
+          <div class="hero-tags">
+            <span class="hero-tag">第三篇 · 第 10 章</span>
+            <span class="hero-tag">AndroidX RecyclerView 1.3.2+</span><span class="hero-tag">Kotlin 实战 + Framework Java 源码</span>
+          </div>
+          <h1>第 10 章：120Hz 掉帧诊断树、Top 18 线上踩坑与 20 类源码索引</h1>
+          <p class="hero-desc">提供 120Hz 掉帧 4 维诊断决策树与 Perfetto 实战 SOP，收录可按症状多维筛选的 Top 18 线上高频踩坑（含 Inconsistency detected 崩溃根治）、20 个核心源码类精确断点索引表与 8 题架构师级深度 QA。</p>
+        </section>
+
+<div class="callout note">
+  <div class="callout-title">🎯 本章核心问题（带着问题读源码）</div>
+  <ol>
+    <li>面对线上反馈“120Hz 手机滑动列表掉帧卡顿”，如何通过 Perfetto 与 4 维诊断决策树在 5 分钟内锁定瓶颈究竟在 CreateView、OnBind/GC、Measure/Layout 还是 RenderThread/GPU？</li>
+    <li>线上 Crash 排行榜第一名的 <code>IndexOutOfBoundsException: Inconsistency detected</code> 究竟发生在源码哪一行？除了它，还有哪些最容易踩中的崩溃、白闪、内存泄漏与缓存失效陷阱？</li>
+    <li>使用 Android Studio 源码调试时，如何快速精准地在 20 个核心源码类下断点直击现场？</li>
+    <li>在架构师级评审与面试中，关于四级缓存、<code>GapWorker</code>、预测性动画与 Jetpack Compose <code>LazyColumn</code> 的深层原理题该如何切中要害？</li>
+  </ol>
+</div>
+
+<!-- ==================== SECTION 10.1 ==================== -->
+<section class="doc-section" id="sec-10-1">
+  <h2>10.1 120Hz (8.33ms/帧) 掉帧 4 维诊断决策树与排障 SOP</h2>
+  <p>在 60Hz 时代每帧还有 <code>16.67ms</code> 缓冲余量，而如今旗舰机普及的 <strong>120Hz 高刷屏</strong>把单帧总预算狠狠腰斩到 <strong><code>8.33ms</code></strong>。一旦出现滑动卡顿，切忌凭直觉盲目改代码——先用 Perfetto 录一段 5 秒真实 Fling 滑动 Trace，再顺着下面这棵 <strong>4 维诊断决策树</strong>逐层下钻，95% 以上的卡顿都能在 10 分钟内精准定位到具体代码行！</p>
+
+  <div class="diagram-card">
+    <svg viewBox="0 0 920 396" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="RecyclerView 120Hz 掉帧与卡顿 4 维诊断决策树">
+      <defs>
+        <marker id="ch10-arr-sky" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,1 L10,5 L0,9 z" fill="#38bdf8"/>
+        </marker>
+        <marker id="ch10-arr-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,1 L10,5 L0,9 z" fill="#f87171"/>
+        </marker>
+        <marker id="ch10-arr-amb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,1 L10,5 L0,9 z" fill="#fbbf24"/>
+        </marker>
+        <marker id="ch10-arr-em" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,1 L10,5 L0,9 z" fill="#34d399"/>
+        </marker>
+      </defs>
+
+      <!-- Root Node -->
+      <rect x="260" y="14" width="400" height="54" rx="10" fill="#0f172a" stroke="#f87171" stroke-width="2"/>
+      <text x="460" y="38" text-anchor="middle" fill="#fecaca" font-size="13.5" font-weight="800">🚨 120Hz 滑动掉帧 / Jank (&gt; 8.33ms)</text>
+      <text x="460" y="56" text-anchor="middle" fill="#94a3b8" font-size="11">Perfetto 抓取主线程 Trace：定位 RV CreateView / OnBind / Layout / Draw</text>
+
+      <!-- Branch Lines -->
+      <path d="M 340 68 L 122 110" stroke="#f87171" stroke-width="1.8" marker-end="url(#ch10-arr-red)"/>
+      <path d="M 420 68 L 348 110" stroke="#fbbf24" stroke-width="1.8" marker-end="url(#ch10-arr-amb)"/>
+      <path d="M 500 68 L 572 110" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#ch10-arr-sky)"/>
+      <path d="M 580 68 L 798 110" stroke="#34d399" stroke-width="1.8" marker-end="url(#ch10-arr-em)"/>
+
+      <!-- Dim 1: CreateView Spike -->
+      <rect x="18" y="112" width="208" height="268" rx="10" fill="#0f172a" stroke="#f87171" stroke-width="1.8"/>
+      <rect x="18" y="112" width="208" height="34" rx="10" fill="#450a0a"/>
+      <text x="122" y="134" text-anchor="middle" fill="#fecaca" font-size="12" font-weight="800">维度 1：RV CreateView 尖刺</text>
+      <text x="30" y="166" fill="#fca5a5" font-size="11" font-weight="700">典型特征：</text>
+      <text x="30" y="184" fill="#cbd5e1" font-size="10.5">• 首次露出新卡片飙升 5~12ms</text>
+      <text x="30" y="200" fill="#cbd5e1" font-size="10.5">• 横向楼层露头必掉 2~3 帧</text>
+      <text x="30" y="226" fill="#34d399" font-size="11" font-weight="700">根治手段：</text>
+      <text x="30" y="244" fill="#e2e8f0" font-size="10.5">1. 压平 XML 层级 / 去嵌套</text>
+      <text x="30" y="261" fill="#e2e8f0" font-size="10.5">2. 调大 Pool.setMaxRecycledViews</text>
+      <text x="30" y="278" fill="#e2e8f0" font-size="10.5">3. 嵌套横向配 initialPrefetch=N</text>
+      <text x="30" y="295" fill="#e2e8f0" font-size="10.5">4. IdleHandler 分帧预热池</text>
+      <text x="30" y="312" fill="#e2e8f0" font-size="10.5">5. 多 Tab 共享 RecycledViewPool</text>
+      <rect x="30" y="334" width="184" height="30" rx="6" fill="#1e293b" stroke="#f87171"/>
+      <text x="122" y="353" text-anchor="middle" fill="#fecaca" font-size="10.5" font-family="monospace">目标：Create &lt; 2.5ms</text>
+
+      <!-- Dim 2: OnBind & GC -->
+      <rect x="244" y="112" width="208" height="268" rx="10" fill="#0f172a" stroke="#fbbf24" stroke-width="1.8"/>
+      <rect x="244" y="112" width="208" height="34" rx="10" fill="#451a03"/>
+      <text x="348" y="134" text-anchor="middle" fill="#fde68a" font-size="12" font-weight="800">维度 2：RV OnBind 与 GC</text>
+      <text x="256" y="166" fill="#fde68a" font-size="11" font-weight="700">典型特征：</text>
+      <text x="256" y="184" fill="#cbd5e1" font-size="10.5">• 滑动中周期性细密微卡顿</text>
+      <text x="256" y="200" fill="#cbd5e1" font-size="10.5">• 伴随高频 Young GC / 文本测量</text>
+      <text x="256" y="226" fill="#34d399" font-size="11" font-weight="700">根治手段：</text>
+      <text x="256" y="244" fill="#e2e8f0" font-size="10.5">1. onBind 零对象分配 (移 Listener)</text>
+      <text x="256" y="261" fill="#e2e8f0" font-size="10.5">2. 后台预计算富文本/Precomputed</text>
+      <text x="256" y="278" fill="#e2e8f0" font-size="10.5">3. 局部刷新必带 DiffUtil Payload</text>
+      <text x="256" y="295" fill="#e2e8f0" font-size="10.5">4. Glide 预加载对齐容器尺寸</text>
+      <text x="256" y="312" fill="#e2e8f0" font-size="10.5">5. 轻量列表适度调大 CacheSize</text>
+      <rect x="256" y="334" width="184" height="30" rx="6" fill="#1e293b" stroke="#fbbf24"/>
+      <text x="348" y="353" text-anchor="middle" fill="#fde68a" font-size="10.5" font-family="monospace">目标：OnBind &lt; 0.8ms</text>
+
+      <!-- Dim 3: Measure/Layout Storm -->
+      <rect x="470" y="112" width="208" height="268" rx="10" fill="#0f172a" stroke="#38bdf8" stroke-width="1.8"/>
+      <rect x="470" y="112" width="208" height="34" rx="10" fill="#0c4a6e"/>
+      <text x="574" y="134" text-anchor="middle" fill="#e0f2fe" font-size="12" font-weight="800">维度 3：测量与布局风暴</text>
+      <text x="482" y="166" fill="#7dd3fc" font-size="11" font-weight="700">典型特征：</text>
+      <text x="482" y="184" fill="#cbd5e1" font-size="10.5">• requestLayout 穿透整棵 View 树</text>
+      <text x="482" y="200" fill="#cbd5e1" font-size="10.5">• 单次滑动触发整屏二次测量</text>
+      <text x="482" y="226" fill="#34d399" font-size="11" font-weight="700">根治手段：</text>
+      <text x="482" y="244" fill="#e2e8f0" font-size="10.5">1. 严禁嵌套进 NestedScrollView</text>
+      <text x="482" y="261" fill="#e2e8f0" font-size="10.5">2. 固定尺寸必配 setHasFixedSize</text>
+      <text x="482" y="278" fill="#e2e8f0" font-size="10.5">3. 避免 Item 内 TextView 频繁变高</text>
+      <text x="482" y="295" fill="#e2e8f0" font-size="10.5">4. 彻底杜绝 notifyDataSetChanged()</text>
+      <text x="482" y="312" fill="#e2e8f0" font-size="10.5">5. 预下发图文宽高比固定占位</text>
+      <rect x="482" y="334" width="184" height="30" rx="6" fill="#1e293b" stroke="#38bdf8"/>
+      <text x="574" y="353" text-anchor="middle" fill="#7dd3fc" font-size="10.5" font-family="monospace">目标：Layout &lt; 1.5ms</text>
+
+      <!-- Dim 4: RenderThread / GPU -->
+      <rect x="696" y="112" width="208" height="268" rx="10" fill="#0f172a" stroke="#34d399" stroke-width="1.8"/>
+      <rect x="696" y="112" width="208" height="34" rx="10" fill="#064e3b"/>
+      <text x="800" y="134" text-anchor="middle" fill="#d1fae5" font-size="12" font-weight="800">维度 4：GPU / 过度绘制</text>
+      <text x="708" y="166" fill="#6ee7b7" font-size="11" font-weight="700">典型特征：</text>
+      <text x="708" y="184" fill="#cbd5e1" font-size="10.5">• UI 主线程很空，RenderThread 爆红</text>
+      <text x="708" y="200" fill="#cbd5e1" font-size="10.5">• 圆角阴影 / 半透明层叠掉帧</text>
+      <text x="708" y="226" fill="#34d399" font-size="11" font-weight="700">根治手段：</text>
+      <text x="708" y="244" fill="#e2e8f0" font-size="10.5">1. 消除多余多层纯色背景 Overdraw</text>
+      <text x="708" y="261" fill="#e2e8f0" font-size="10.5">2. 避免 saveLayer / 复杂 clipPath</text>
+      <text x="708" y="278" fill="#e2e8f0" font-size="10.5">3. 圆角用 ViewOutlineProvider 裁剪</text>
+      <text x="708" y="295" fill="#e2e8f0" font-size="10.5">4. 关闭无用 ItemAnimator 减少重绘</text>
+      <text x="708" y="312" fill="#e2e8f0" font-size="10.5">5. 卡片阴影慎用过大 elevation</text>
+      <rect x="708" y="334" width="184" height="30" rx="6" fill="#1e293b" stroke="#34d399"/>
+      <text x="800" y="353" text-anchor="middle" fill="#6ee7b7" font-size="10.5" font-family="monospace">目标：GPU Frame &lt; 6ms</text>
+    </svg>
+    <div class="diagram-caption">图 10-1：RecyclerView 120Hz (8.33ms 帧预算) 掉帧与卡顿 4 维诊断决策树</div>
+  </div>
+</section>
+
+<!-- ==================== SECTION 10.2 ==================== -->
+<section class="doc-section" id="sec-10-2">
+  <h2>10.2 线上高频踩坑 Top 18（按症状多维实时筛选）</h2>
+  <p>以下 18 条排障档案均提炼自千万级 DAU Android 应用的真实线上 Crash 平台与卡顿工单。点击下方症状分类标签可一键筛选对应排障方案：</p>
+
+  <div class="pill-group" role="group" aria-label="按症状筛选踩坑卡片">
+    <button class="pill-btn active" type="button" data-pitfall-filter="all">全部 Top 18</button>
+    <button class="pill-btn" type="button" data-pitfall-filter="crash">💥 崩溃 / 越界</button>
+    <button class="pill-btn" type="button" data-pitfall-filter="perf">🐢 卡顿 / 内存 / OOM</button>
+    <button class="pill-btn" type="button" data-pitfall-filter="ui">✨ 闪烁 / 跳动 / 错乱</button>
+    <button class="pill-btn" type="button" data-pitfall-filter="cache">♻️ 缓存 / 复用失效</button>
+    <button class="pill-btn" type="button" data-pitfall-filter="layout">📐 布局 / 测量 / 滚位</button>
+  </div>
+  <p id="pitfall-count" style="font-size:0.84rem;color:var(--text-muted);margin-bottom:14px;">当前筛选显示 18 / 18 条线上高频踩坑项</p>
+
+  <div class="pitfall-list">
+
+    <!-- Pitfall 1 -->
+    <div class="pitfall-card" id="pf-1" data-cats="crash,layout">
+      <div class="pitfall-head"><span class="pitfall-title">#01 Inconsistency detected. Invalid view holder adapter position（线上第一名崩溃）</span><span class="tag-chip">崩溃 · Crash</span></div>
+      <div class="pitfall-body">
+        <p><strong>根因</strong>：子线程或异步回调直接修改了 Adapter 绑定的可变 <code>List</code>，却没有立刻同步触发对应 <code>notify*</code>（或 <code>notifyItemRangeInserted</code> 传错数量），导致 <code>mState.mItemCount</code> 与真实 <code>mAdapter.getItemCount()</code> 在布局或滚动阶段对不上，源码在 <code>tryGetViewHolderForPositionByDeadline()</code> 直接抛出 <code>IndexOutOfBoundsException</code>。</p>
+        <div class="diff-grid">
+          <div class="diff-bad"><div class="code-block"><div class="code-header"><div class="code-title"><span class="lang-pill lang-kotlin">Bad</span><span>子线程改列表 + 延迟 notify</span></div></div><pre><code data-lang="kotlin">// 错误：主线程正在滑动时，异步清空了同一份 List 引用
+items.clear()
+items.addAll(newData)
+// 若漏调或延迟到 post() 才 notify，必崩！</code></pre></div></div>
+          <div class="diff-good"><div class="code-block"><div class="code-header"><div class="code-title"><span class="lang-pill lang-kotlin">Good</span><span>ListAdapter + 不可变快照</span></div></div><pre><code data-lang="kotlin">// 正确：使用 ListAdapter 提交不可变新副本
+// AsyncListDiffer 保证只在主线程原子替换并派发 Diff
+feedAdapter.submitList(newData.toList())</code></pre></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pitfall 2 -->
+    <div class="pitfall-card" id="pf-2" data-cats="ui,layout">
+      <div class="pitfall-head"><span class="pitfall-title">#02 瀑布流 StaggeredGridLayoutManager 滚动换位跳动与顶部空白</span><span class="tag-chip ui">UI · 瀑布流</span></div>
+      <div class="pitfall-body">
+        <p><strong>根因</strong>：瀑布流默认开启 <code>GAP_HANDLING_MOVE_ITEMS_BETWEEN_SPANS</code>，向上回滑时 <code>checkForGaps()</code> 一旦检测到两列参差不齐，就强行把卡片从左列挪到右列重排，导致整屏鬼畜乱跳；且图片加载完才撑开高度会彻底打乱 Span 索引。</p>
+        <div class="diff-grid">
+          <div class="diff-bad"><div class="code-block"><div class="code-header"><div class="code-title"><span class="lang-pill lang-kotlin">Bad</span><span>默认配置 + 图片 wrap_content</span></div></div><pre><code data-lang="kotlin">val lm = StaggeredGridLayoutManager(2, VERTICAL)
+// 图片高度未预固定，加载后撑高引发瀑布流狂跳</code></pre></div></div>
+          <div class="diff-good"><div class="code-block"><div class="code-header"><div class="code-title"><span class="lang-pill lang-kotlin">Good</span><span>禁用自动换列 + 预知宽高比 + 顶滑纠偏</span></div></div><pre><code data-lang="kotlin">val lm = StaggeredGridLayoutManager(2, VERTICAL).apply {
+    gapStrategy = StaggeredGridLayoutManager.GAP_HANDLING_NONE
+}
+// 1. 服务端下发 coverWidth/coverHeight，onBind 立刻固定 ImageView 高度
+// 2. 滑到顶部 IDLE 时调用 lm.invalidateSpanAssignments()</code></pre></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pitfall 3 -->
+    <div class="pitfall-card" id="pf-3" data-cats="ui,cache">
+      <div class="pitfall-head"><span class="pitfall-title">#03 局部刷新 notifyItemChanged(pos) 导致图片与整张卡片剧烈白闪</span><span class="tag-chip ui">UI · 闪烁</span></div>
+      <div class="pitfall-body">
+        <p><strong>根因</strong>：无 Payload 的 <code>notifyItemChanged(pos)</code> 配合默认 <code>supportsChangeAnimations = true</code>，会导致旧 VH 进 <code>mChangedScrap</code> 淡出，同时从 Pool 取出第二个 VH 绑定并淡入，两层半透明叠加透出底色产生白闪。</p>
+        <div class="diff-grid">
+          <div class="diff-bad"><div class="code-block"><div class="code-header"><div class="code-title"><span class="lang-pill lang-kotlin">Bad</span><span>无 Payload 刷新 + 默认动画</span></div></div><pre><code data-lang="kotlin">notifyItemChanged(pos) // 触发双 VH 交叉淡入淡出白闪！</code></pre></div></div>
+          <div class="diff-good"><div class="code-block"><div class="code-header"><div class="code-title"><span class="lang-pill lang-kotlin">Good</span><span>传 Payload + 关闭 Change 交叉动画</span></div></div><pre><code data-lang="kotlin">(rv.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
+notifyItemChanged(pos, FeedPayload.LikeChanged(count, liked))</code></pre></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pitfall 4 -->
+    <div class="pitfall-card" id="pf-4" data-cats="crash">
+      <div class="pitfall-head"><span class="pitfall-title">#04 bindingAdapterPosition == NO_POSITION (-1) 未判空直接越界崩溃</span><span class="tag-chip">崩溃 · 越界</span></div>
+      <div class="pitfall-body">
+        <p><strong>根因</strong>：Item 正在播放删除动画或刚调用完 <code>notifyDataSetChanged()</code> 还没走完下一帧布局时，用户快速连点该 View，<code>bindingAdapterPosition</code> 返回 <code>RecyclerView.NO_POSITION (-1)</code>，直接 <code>list[pos]</code> 瞬间触发 <code>ArrayIndexOutOfBoundsException</code>。</p>
+        <div class="diff-grid">
+          <div class="diff-bad"><div class="code-block"><div class="code-header"><div class="code-title"><span class="lang-pill lang-kotlin">Bad</span><span>直接索引或捕获 onBind 的 position 形参</span></div></div><pre><code data-lang="kotlin">// 更糟糕：在 onBind 捕获形参 position，删除上方项后点错人！
+holder.itemView.setOnClickListener { onClick(items[position]) }</code></pre></div></div>
+          <div class="diff-good"><div class="code-block"><div class="code-header"><div class="code-title"><span class="lang-pill lang-kotlin">Good</span><span>在 VH.init 中校验 NO_POSITION</span></div></div><pre><code data-lang="kotlin">binding.root.setOnClickListener {
+    val pos = bindingAdapterPosition
+    if (pos != RecyclerView.NO_POSITION) onClick(getItem(pos))
+}</code></pre></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pitfall 5 -->
+    <div class="pitfall-card" id="pf-5" data-cats="perf,cache,layout">
+      <div class="pitfall-head"><span class="pitfall-title">#05 RecyclerView 嵌套在 NestedScrollView 内部导致四级缓存彻底失效与 OOM</span><span class="tag-chip perf">性能 · OOM</span></div>
+      <div class="pitfall-body">
+        <p><strong>根因</strong>：<code>NestedScrollView</code> 在测量子 View 时向下传递 <code>MeasureSpec.UNSPECIFIED</code>，导致 <code>LinearLayoutManager.fill()</code> 认为视口高度无限大（<code>mInfinite = true</code>），一口气把全部 N 条数据全部 <code>onCreateViewHolder</code> + <code>onBindViewHolder</code>，完全丧失复用能力，首次打开卡死数秒甚至 OOM。</p>
+        <p><strong>根治</strong>：彻底拆除外部 <code>NestedScrollView</code>！将页面顶部区域改造成独立 Header 子 Adapter，通过 <code>ConcatAdapter</code> 拼装进单一顶层 <code>RecyclerView</code>（或使用 <code>CoordinatorLayout + AppBarLayout</code> 实现头部联动折叠）。</p>
+      </div>
+    </div>
+
+    <!-- Pitfall 6 -->
+    <div class="pitfall-card" id="pf-6" data-cats="ui,cache">
+      <div class="pitfall-head"><span class="pitfall-title">#06 ListAdapter.submitList() 传入同一 MutableList 引用导致界面完全无响应</span><span class="tag-chip ui">UI · 不刷新</span></div>
+      <div class="pitfall-body">
+        <p><strong>根因</strong>：<code>AsyncListDiffer.submitList(newList)</code> 首行即检查 <code>if (newList == mList) return;</code>。修改原 <code>ArrayList</code> 后把同一引用再次提交，直接短路返回根本不跑 Myers Diff。</p>
+        <p><strong>根治</strong>：每次提交必须构造新集合快照（<code>adapter.submitList(items.toList())</code>），且内部元素变更必须通过 <code>data class.copy(...)</code> 生成新实例。</p>
+      </div>
+    </div>
+
+    <!-- Pitfall 7 -->
+    <div class="pitfall-card" id="pf-7" data-cats="crash,layout">
+      <div class="pitfall-head"><span class="pitfall-title">#07 Cannot call this method while RecyclerView is computing a layout or scrolling</span><span class="tag-chip">崩溃 · IllegalState</span></div>
+      <div class="pitfall-body">
+        <p><strong>根因</strong>：在 <code>onBindViewHolder()</code>、<code>OnScrollListener.onScrolled()</code>（如滑到底部同步插入 Loading Footer）或 <code>TextWatcher</code> 回调期间，<code>rv.isComputingLayout</code> 正为 <code>true</code>，此时同步调 <code>notify*</code> 会直接抛 <code>IllegalStateException</code>。</p>
+        <div class="diff-grid">
+          <div class="diff-bad"><div class="code-block"><div class="code-header"><div class="code-title"><span class="lang-pill lang-kotlin">Bad</span><span>在 onScrolled 内同步 notify</span></div></div><pre><code data-lang="kotlin">override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
+    if (isNearBottom) footerAdapter.notifyItemInserted(0) // 崩溃！
+}</code></pre></div></div>
+          <div class="diff-good"><div class="code-block"><div class="code-header"><div class="code-title"><span class="lang-pill lang-kotlin">Good</span><span>检查 isComputingLayout 或 post</span></div></div><pre><code data-lang="kotlin">if (rv.isComputingLayout) {
+    rv.post { footerAdapter.setState(LoadState.Loading) }
+} else {
+    footerAdapter.setState(LoadState.Loading)
+}</code></pre></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pitfall 8 -->
+    <div class="pitfall-card" id="pf-8" data-cats="ui,cache">
+      <div class="pitfall-head"><span class="pitfall-title">#08 ViewHolder 复用导致 CheckBox 勾选、标签显隐、倒计时或异步图片串台错乱</span><span class="tag-chip cache">缓存 · 状态串台</span></div>
+      <div class="pitfall-body">
+        <p><strong>根因</strong>：L4 <code>RecycledViewPool</code> 复用的是同一个物理 View，上一条数据留下的 <code>visibility = GONE</code>、<code>isChecked = true</code>、旧 <code>OnCheckedChangeListener</code> 或未结束的异步加载任务若没有在 <code>onBindViewHolder</code> 的 <code>if / else</code> 双分支全量重置，就会串台到新条目。</p>
+        <p><strong>根治</strong>：① 所有条件 UI 写齐 <code>if/else</code> 显式覆盖；② 绑 <code>CheckBox</code> 前先 <code>setOnCheckedChangeListener(null)</code> 再设状态再重挂；③ 在 <code>onViewRecycled()</code> 中清理倒计时协程与 <code>Glide.clear()</code>。</p>
+      </div>
+    </div>
+
+    <!-- Pitfall 9 -->
+    <div class="pitfall-card" id="pf-9" data-cats="perf">
+      <div class="pitfall-head"><span class="pitfall-title">#09 在 onBindViewHolder 中高频创建临时对象引发 Young GC 滑动周期性掉帧</span><span class="tag-chip perf">性能 · GC 抖动</span></div>
+      <div class="pitfall-body">
+        <p><strong>根因</strong>：高速 Fling 每秒回调 60~120 次 <code>onBindViewHolder</code>。若在内部反复创建 <code>OnClickListener</code>、<code>SimpleDateFormat</code>、<code>Regex</code>、<code>Color.parseColor()</code>，每秒分配数千短命对象引发 ART 频繁 Young GC，120Hz 屏幕上表现为规律细密微卡顿。</p>
+        <p><strong>根治</strong>：严格落地第 9 章 <code>onBindViewHolder</code> 零对象分配规范，监听器放 <code>ViewHolder.init</code>，格式化与富文本计算全部前置到后台协程。</p>
+      </div>
+    </div>
+
+    <!-- Pitfall 10 -->
+    <div class="pitfall-card" id="pf-10" data-cats="perf,cache">
+      <div class="pitfall-head"><span class="pitfall-title">#10 将共享 RecycledViewPool 设为全局单例或放入 ViewModel 导致 Activity 泄漏</span><span class="tag-chip perf">内存泄漏</span></div>
+      <div class="pitfall-body">
+        <p><strong>根因</strong>：<code>RecycledViewPool</code> 强持有 <code>ViewHolder → itemView → mContext (Activity)</code> 引用链。放进进程级 <code>object</code> 单例或跨越配置变更的 <code>ViewModel</code> 会令旧 Activity 永久无法被 GC 回收。</p>
+        <p><strong>根治</strong>：共享 Pool 严格归属宿主 Activity 或父 Fragment 持有，并在 <code>onDestroy()</code> 显式调用 <code>sharedPool.clear()</code>。</p>
+      </div>
+    </div>
+
+    <!-- Pitfall 11 -->
+    <div class="pitfall-card" id="pf-11" data-cats="perf,cache">
+      <div class="pitfall-head"><span class="pitfall-title">#11 滥用 holder.setIsRecyclable(false) 导致引用计数不归零、ViewHolder 永久不回收</span><span class="tag-chip cache">缓存 · 泄漏</span></div>
+      <div class="pitfall-body">
+        <p><strong>根因</strong>：<code>mIsRecyclableCount</code> 是个<strong>累加引用计数器</strong>，每调一次 <code>false</code> 计数 +1；若未成对调 <code>true</code> 减回 0，滑出屏幕的 ViewHolder 会被 <code>recycleViewHolderInternal()</code> 彻底拒收，每滑一条就新造一条直到 OOM！</p>
+        <p><strong>根治</strong>：99.9% 业务永不调用 <code>setIsRecyclable(false)</code>，用规范状态重置（#08）与合理拆分 <code>viewType</code> 解决。</p>
+      </div>
+    </div>
+
+    <!-- Pitfall 12 -->
+    <div class="pitfall-card" id="pf-12" data-cats="perf,cache">
+      <div class="pitfall-head"><span class="pitfall-title">#12 纵向列表嵌套横向 RecyclerView 未配置 initialPrefetchItemCount 导致露头必卡顿</span><span class="tag-chip perf">性能 · 预取</span></div>
+      <div class="pitfall-body">
+        <p><strong>根因</strong>：内层横向 <code>LinearLayoutManager</code> 默认 <code>initialPrefetchItemCount = 2</code>，而一屏常可见 4~5 张横滑卡，剩余 2~3 张被迫在楼层刚进屏幕的那一帧主线程同步 Inflate，直接击穿 8.33ms 预算。</p>
+        <p><strong>根治</strong>：按第 6 章方案，设置 <code>initialPrefetchItemCount = 向上取整(屏宽可见卡数)</code> + 共享 Pool + <code>recycleChildrenOnDetach = true</code>，并保证外层 <code>onBind</code> 同步注入内层数据。</p>
+      </div>
+    </div>
+
+    <!-- Pitfall 13 -->
+    <div class="pitfall-card" id="pf-13" data-cats="perf,cache,ui">
+      <div class="pitfall-head"><span class="pitfall-title">#13 习惯性用 notifyDataSetChanged() 代替局部刷新，击穿 L1/L2 与 L4 容量上限</span><span class="tag-chip cache">缓存 · 核爆</span></div>
+      <div class="pitfall-body">
+        <p><strong>根因</strong>：未开启 <code>hasStableIds</code> 时，<code>notifyDataSetChanged()</code> 会清空 L2 并把全屏项打上 <code>FLAG_INVALID</code> 全部踢进默认上限仅 5 的 L4 Pool；一屏 10 张卡直接丢弃 5 张给 GC，紧接着又重新执行 5 次 XML Inflate + 10 次全量重绑！</p>
+        <p><strong>根治</strong>：全面迁移至 <code>ListAdapter + DiffUtil</code>，或使用精确的 <code>notifyItemRangeInserted / Changed(pos, payload)</code>。</p>
+      </div>
+    </div>
+
+    <!-- Pitfall 14 -->
+    <div class="pitfall-card" id="pf-14" data-cats="crash">
+      <div class="pitfall-head"><span class="pitfall-title">#14 ConcatAdapter 中混用 absoluteAdapterPosition 索引子 Adapter 数据导致越界</span><span class="tag-chip">崩溃 · Concat</span></div>
+      <div class="pitfall-body">
+        <p><strong>根因</strong>：<code>ConcatAdapter</code> 拼装了 Header（2 项）+ FeedList（20 项）时，FeedList 第 0 项的 <code>absoluteAdapterPosition == 2</code>，而 <code>bindingAdapterPosition == 0</code>。子 Adapter 误用全局索引访问自身 List 必然数组越界！</p>
+        <p><strong>根治</strong>：子 Adapter 内部取自身数据一律用 <code>bindingAdapterPosition</code>；与外层 RV 全局坐标交互才用 <code>absoluteAdapterPosition</code>。</p>
+      </div>
+    </div>
+
+    <!-- Pitfall 15 -->
+    <div class="pitfall-card" id="pf-15" data-cats="ui,layout">
+      <div class="pitfall-head"><span class="pitfall-title">#15 动态插入/删除首尾项后 ItemDecoration 分割线或网格间距错位</span><span class="tag-chip ui">UI · 装饰器</span></div>
+      <div class="pitfall-body">
+        <p><strong>根因</strong>：每个子项的 <code>LayoutParams.mDecorInsets</code> 缓存了 <code>getItemOffsets()</code> 结果。删除原第 0 项后，原第 1 项顺延成新第 0 项但 <code>mInsetsDirty</code> 仍为 <code>false</code>，导致首项间距或网格列间距全乱。</p>
+        <p><strong>根治</strong>：涉及改变位置相关装饰规则的增删后，显式调用 <code>recyclerView.invalidateItemDecorations()</code> 刷新全量 <code>mInsetsDirty</code>。</p>
+      </div>
+    </div>
+
+    <!-- Pitfall 16 -->
+    <div class="pitfall-card" id="pf-16" data-cats="perf,cache">
+      <div class="pitfall-head"><span class="pitfall-title">#16 盲目调大 setItemViewCacheSize(20+) 导致图文列表峰值内存翻倍与 OOM</span><span class="tag-chip perf">性能 · 内存</span></div>
+      <div class="pitfall-body">
+        <p><strong>根因</strong>：L2 <code>mCachedViews</code> 为实现免 rebind 不会触发 <code>onViewRecycled()</code>，死死攥住 20 屏高清大图 Bitmap 引用，中低端机极易直接 OOM。</p>
+        <p><strong>根治</strong>：重图文列表保持 L2 为 <code>2~3</code>，把容量预算投向 L4 <code>RecycledViewPool</code> 并在 <code>onViewRecycled()</code> 清理图片请求。</p>
+      </div>
+    </div>
+
+    <!-- Pitfall 17 -->
+    <div class="pitfall-card" id="pf-17" data-cats="layout,ui">
+      <div class="pitfall-head"><span class="pitfall-title">#17 wrap_content 列表错误设置 setHasFixedSize(true) 导致新增条目被截断不可见</span><span class="tag-chip ui">布局 · 截断</span></div>
+      <div class="pitfall-body">
+        <p><strong>根因</strong>：开启 <code>setHasFixedSize(true)</code> 后，<code>notifyItemInserted()</code> 走捷径跳过 <code>requestLayout()</code>，父容器不再重新测量 <code>wrap_content</code> 容器，高度锁死导致新增条目被裁剪隐藏。</p>
+        <p><strong>根治</strong>：凡宽高随子项数自适应的 <code>wrap_content</code> 列表，严禁设置 <code>setHasFixedSize(true)</code>。</p>
+      </div>
+    </div>
+
+    <!-- Pitfall 18 -->
+    <div class="pitfall-card" id="pf-18" data-cats="layout,ui">
+      <div class="pitfall-head"><span class="pitfall-title">#18 scrollToPosition(pos) 无法将目标条目精准滚动到列表顶部</span><span class="tag-chip ui">布局 · 滚位</span></div>
+      <div class="pitfall-body">
+        <p><strong>根因</strong>：<code>RecyclerView.scrollToPosition(pos)</code> 语义是“让目标项刚好露进屏幕即可”：目标在下方就停在屏底，已在屏内甚至纹丝不动！</p>
+        <div class="diff-grid">
+          <div class="diff-bad"><div class="code-block"><div class="code-header"><div class="code-title"><span class="lang-pill lang-kotlin">Bad</span><span>只保证可见，不保证置顶</span></div></div><pre><code data-lang="kotlin">recyclerView.scrollToPosition(targetPos) // 停在屏幕底部！</code></pre></div></div>
+          <div class="diff-good"><div class="code-block"><div class="code-header"><div class="code-title"><span class="lang-pill lang-kotlin">Good</span><span>精准置顶（瞬间 / 平滑双方案）</span></div></div><pre><code data-lang="kotlin">// 瞬间精准置顶（offset = 距顶部像素偏移）：
+(rv.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(pos, 0)
+// 平滑置顶：自定义 LinearSmoothScroller 覆写 getVerticalSnapPreference() 返回 SNAP_TO_START</code></pre></div></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ==================== SECTION 10.3 ==================== -->
+<section class="doc-section" id="sec-10-3">
+  <h2>10.3 20 个核心源码类精确断点索引表</h2>
+  <p>在 Android Studio 中针对 AndroidX <code>recyclerview:1.3.2+</code> 源码打断点排查疑难杂症时，直接查阅下表定位核心类与入口方法：</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>核心类（<code>androidx.recyclerview.widget.*</code>）</th>
+          <th>推荐断点方法</th>
+          <th>核心职责与排查场景</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>01</td><td><code>RecyclerView</code></td><td><code>onMeasure()</code> / <code>dispatchLayoutStep1/2/3()</code></td><td>AutoMeasure 分流与三步预测性布局总入口</td></tr>
+        <tr><td>02</td><td><code>RecyclerView.Recycler</code></td><td><code>tryGetViewHolderForPositionByDeadline()</code></td><td>四级缓存完整查询、预算校验与绑定决策核心</td></tr>
+        <tr><td>03</td><td><code>RecyclerView.Recycler</code> (回收)</td><td><code>recycleViewHolderInternal()</code> / <code>scrapView()</code></td><td>Scrap vs Recycle 分流、L2 FIFO 淘汰与 L4 降级</td></tr>
+        <tr><td>04</td><td><code>RecyclerView.RecycledViewPool</code></td><td><code>getRecycledView()</code> / <code>putRecycledView()</code></td><td>L4 按 viewType 分桶存储与指数移动平均耗时预测</td></tr>
+        <tr><td>05</td><td><code>RecyclerView.ViewHolder</code></td><td><code>setIsRecyclable()</code> / <code>resetInternal()</code></td><td>位标志状态机、位置 API 与回收引用计数校验</td></tr>
+        <tr><td>06</td><td><code>RecyclerView.ViewFlinger</code></td><td><code>run()</code> / <code>fling()</code></td><td>OverScroller 惯性减速与 Choreographer 逐帧驱动</td></tr>
+        <tr><td>07</td><td><code>RecyclerView.Adapter</code></td><td><code>createViewHolder()</code> / <code>bindViewHolder()</code></td><td>ViewHolder 生产绑定外壳与 Perfetto Trace 埋点</td></tr>
+        <tr><td>08</td><td><code>RecyclerView.LayoutManager</code></td><td><code>detachAndScrapAttachedViews()</code> / <code>measureChildWithMargins()</code></td><td>屏内暂存、ItemDecoration 间距融合与子 View 测量</td></tr>
+        <tr><td>09</td><td><code>LinearLayoutManager</code></td><td><code>onLayoutChildren()</code> / <code>fill()</code> / <code>layoutChunk()</code></td><td>锚点定位、按需填充预算循环与视口边界回收</td></tr>
+        <tr><td>10</td><td><code>GridLayoutManager</code></td><td><code>layoutChunk()</code> / <code>SpanSizeLookup</code></td><td>多列网格跨行宽计算与 spanIndex 缓存</td></tr>
+        <tr><td>11</td><td><code>StaggeredGridLayoutManager</code></td><td><code>checkForGaps()</code> / <code>invalidateSpanAssignments()</code></td><td>瀑布流列高追踪、跨列填隙与换位跳动排查</td></tr>
+        <tr><td>12</td><td><code>GapWorker</code></td><td><code>run()</code> / <code>prefetch()</code> / <code>flushTasksWithDeadline()</code></td><td>VSYNC 帧间空闲预取与嵌套横向 RV 联动预热</td></tr>
+        <tr><td>13</td><td><code>AdapterHelper</code></td><td><code>preProcess()</code> / <code>consumeUpdatesInOnePass()</code></td><td>延迟批处理 UpdateOp、位置偏移映射与崩溃现场</td></tr>
+        <tr><td>14</td><td><code>ChildHelper</code></td><td><code>hide()</code> / <code>unhide()</code> / <code>getChildAt()</code></td><td>动画期间隐身子 View（mHiddenViews）与索引过滤</td></tr>
+        <tr><td>15</td><td><code>ViewInfoStore</code></td><td><code>addToPreLayout()</code> / <code>process()</code></td><td>Pre/Post 布局快照存储与四类动画精准分发</td></tr>
+        <tr><td>16</td><td><code>DefaultItemAnimator</code></td><td><code>runPendingAnimations()</code> / <code>canReuseUpdatedViewHolder()</code></td><td>Remove→Move/Change→Add 调度与白闪根因排查</td></tr>
+        <tr><td>17</td><td><code>DiffUtil</code></td><td><code>calculateDiff()</code> / <code>midPoint()</code> / <code>dispatchUpdatesTo()</code></td><td>Myers 双向最短编辑脚本与 Move 二次探测</td></tr>
+        <tr><td>18</td><td><code>AsyncListDiffer</code></td><td><code>submitList()</code></td><td>ListAdapter 底层后台线程差分与 Generation 防竞态</td></tr>
+        <tr><td>19</td><td><code>ConcatAdapterController</code></td><td><code>getItemViewType()</code> / <code>findWrapperAndLocalPosition()</code></td><td>多子 Adapter 索引路由与 Isolated/Shared ViewType 映射</td></tr>
+        <tr><td>20</td><td><code>SnapHelper</code> / <code>ItemTouchHelper</code></td><td><code>onFling()</code> / <code>select()</code> / <code>onChildDraw()</code></td><td>惯性吸附定位与拖拽排序 / 侧滑删除底层驱动</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ==================== SECTION 10.4 ==================== -->
+<section class="doc-section" id="sec-10-4">
+  <h2>10.4 架构师级高频深度 QA（8 题精解）</h2>
+
+  <details class="qa-item">
+    <summary>Q1：RecyclerView 缓存的究竟是 View 还是 ViewHolder？为什么这样设计？</summary>
+    <div class="qa-body">
+      <p>缓存的是完整的 <strong><code>ViewHolder</code> 对象</strong>（而非像 <code>ListView</code> 只缓存裸 <code>View</code>）。核心原因有三：① <code>ViewHolder</code> 封装了 <code>itemView</code>、<code>mItemViewType</code>、<code>mPosition</code>、<code>mItemId</code>、<code>mFlags</code>、<code>mUnmodifiedPayloads</code> 与 <code>mNestedRecyclerView</code> 弱引用，四级缓存校验与预测性动画全依赖这些元数据；② 强制消除了反复 <code>findViewById()</code> 的查找开销；③ 使得 L1/L2 能够精确验证数据是否仍然有效，达成真正的免 rebind 复用。</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary>Q2：滑出屏幕的 ViewHolder 一定是先进入 L2 mCachedViews，满 2 个再进 L4 RecycledViewPool 吗？</summary>
+    <div class="qa-body">
+      <p><strong>不一定！</strong>只有同时满足 3 个条件的 VH 才会先进入 L2：① <code>mViewCacheMax &gt; 0</code>；② <code>holder.isRecyclable() == true</code>；③ <strong>不带有 <code>FLAG_INVALID | FLAG_REMOVED | FLAG_UPDATE | FLAG_ADAPTER_POSITION_UNKNOWN</code> 任一脏标记</strong>。若该项刚刚被删除、更新、或属于布局结束后残留在 L1 Scrap 中未用上的项，都会<strong>直接跳过 L2</strong>，清洗状态后直达 L4 <code>RecycledViewPool</code>。</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary>Q3：为什么在纯单向高速向下滑动（不回滑）时，L2 mCachedViews 依然不能设为 0？</summary>
+    <div class="qa-body">
+      <p>打开第 6 章的 <code>GapWorker.prefetchPositionWithDeadline()</code> 源码即知真相：<strong><code>GapWorker</code> 在 RenderThread 空闲间隙提前 Create + Bind 好的“下一屏新 ViewHolder”，正是通过 <code>recycleView()</code> 存放在 L2 <code>mCachedViews</code> 中的！</strong>若强行把 <code>setItemViewCacheSize(0)</code> 或破坏 L2，会严重削弱单向高速滑动时的跨帧预取收益。因此即使纯单向信息流也应至少保留默认值 <code>2</code>。</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary>Q4：预测性动画（Predictive Animations）为什么会导致自定义 LayoutManager 崩溃，以及何时会自动降级？</summary>
+    <div class="qa-body">
+      <p>开启预测性动画时，<code>onLayoutChildren()</code> 在单帧内会被连续调用两次（Step 1 Pre-Layout 传旧数据 + 被删项仍在场，Step 2 Post-Layout 传新数据）。若自定义 <code>LayoutManager</code> 覆写 <code>supportsPredictiveItemAnimations()</code> 返回 <code>true</code> 却没在内部区分 <code>state.isPreLayout()</code> 与处理 <code>lp.isItemRemoved()</code>，极易在 Pre-Layout 数组越界抛出 <code>Inconsistency detected</code>。此外，调用 <code>notifyDataSetChanged()</code>（<code>mStructureChanged == true</code>）或 <code>itemAnimator == null</code> 时，框架会自动将 <code>mRunPredictiveAnimations</code> 降级为 <code>false</code>。</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary>Q5：onViewAttachedToWindow / onViewDetachedFromWindow 与 onViewRecycled 调用时机有何本质差异？</summary>
+    <div class="qa-body">
+      <ul>
+        <li><code>onViewAttachedToWindow</code>：子 View 进入可见区挂上窗口时触发，<strong>适合精准曝光埋点与视频自动起播</strong>。</li>
+        <li><code>onViewDetachedFromWindow</code>：子 View 滑出屏幕被移出（无论去 L2 还是 L4）立即触发，<strong>适合暂停视频播放与停止属性动画</strong>。</li>
+        <li><code>onViewRecycled</code>：只有 VH 清洗降级进入 <strong>L4 <code>RecycledViewPool</code></strong> 时才回调，停留在 L2 <code>mCachedViews</code> 期间<strong>不会</strong>触发！因此释放重图请求/取消协程适合放 <code>onViewRecycled</code>，而暂停播放必须放 <code>onViewDetachedFromWindow</code>。</li>
+      </ul>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary>Q6：RecyclerView 为什么刻意不内置 OnItemClickListener，而是让开发者在 ViewHolder 中自行绑定？</summary>
+    <div class="qa-body">
+      <p>现代复杂卡片往往包含头像、关注按钮、点赞、转发、标签等多达 5~8 个独立点击热区，传统 <code>ListView.OnItemClickListener</code> 只能响应整行点击且极易与子按钮焦点（<code>descendantFocusability</code>）冲突。在 <code>ViewHolder.init</code> 中直接给具体子 View 绑定监听并结合 <code>bindingAdapterPosition</code> 取数据，既实现 <code>onBind</code> 零分配，又彻底消除了事件分发冲突。</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary>Q7：如何在不侵入每个 Item 布局的前提下，精准统计每个 Item 曝光超过 50% 面积且停留 ≥ 1 秒？</summary>
+    <div class="qa-body">
+      <p>组合使用节流 <code>OnScrollListener</code>（150ms 采样 + <code>SCROLL_STATE_IDLE</code> 兜底）+ <code>OnChildAttachStateChangeListener</code> + <code>View.getLocalVisibleRect(rect)</code>。遍历 <code>findFirstVisibleItemPosition()..findLastVisibleItemPosition()</code>，计算可见占比 <code>(rect.width() * rect.height()) / (view.width * view.height)</code>，超过 0.5 记录起始时间戳，离开可见区或达标 1000ms 时按业务 <code>stableId</code> 去重上报一次即可。</p>
+    </div>
+  </details>
+
+  <details class="qa-item">
+    <summary>Q8：RecyclerView 相比 Jetpack Compose LazyColumn，在超复杂 120Hz 长列表场景下各自的核心优劣是什么？</summary>
+    <div class="qa-body">
+      <p><code>RecyclerView</code> 胜在<strong>四级缓存复用 + <code>GapWorker</code> 跨帧预取 + 成熟的跨 Tab 共享 <code>RecycledViewPool</code></strong>，在极端异构重型信息流（电商首页、混合视频/广告流）中对中低端机 120Hz 稳帧控制极具优势；Compose <code>LazyColumn</code> 胜在声明式开发效率高、无 XML Inflate 开销，并通过 <code>SubcomposeLayout</code> + <code>LazyLayoutPrefetchState</code> + Baseline Profiles 持续缩小差距，但若重组范围控制不当更容易在低端机出现首次滑动掉帧。大型 App 混合架构中，核心超重信息流采用 RecyclerView（配合自定义 View / 共享 Pool）依然是当前稳健的工业标准。</p>
+    </div>
+  </details>
+</section>
+
+<div class="callout tip">
+  <div class="callout-title">✅ 全书终极架构师自检清单（上线前 10 项必查）</div>
+  <ol>
+    <li>长列表宽高均为明确约束（绝无 <code>wrap_content</code> 或嵌套 <code>NestedScrollView</code>），固定尺寸已设 <code>setHasFixedSize(true)</code>。</li>
+    <li>全面使用不可变数据快照 + <code>ListAdapter</code> + <code>DiffUtil</code> + <code>Payload</code>，全局已关闭 <code>supportsChangeAnimations = false</code>。</li>
+    <li>所有点击回调均放在 <code>ViewHolder.init</code> 且使用 <code>bindingAdapterPosition != RecyclerView.NO_POSITION</code>。</li>
+    <li><code>onBindViewHolder</code> 零临时对象分配，复杂格式化与富文本排版前置后台协程，无 <code>setIsRecyclable(false)</code> 滥用。</li>
+    <li>嵌套横向列表全部配置 <code>initialPrefetchItemCount</code>、<code>recycleChildrenOnDetach = true</code>、共享 Pool 与滚位记忆。</li>
+    <li>多 Tab <code>ViewPager2</code> 使用宿主生命周期绑定的共享 <code>RecycledViewPool</code>（<code>onDestroy</code> 调 <code>clear()</code>），<code>ConcatAdapter</code> 已关闭 ViewType 隔离。</li>
+    <li>双列瀑布流已配 <code>GAP_HANDLING_NONE</code> + 服务端预下发宽高比固定占位 + 回顶 <code>invalidateSpanAssignments()</code>。</li>
+    <li>重图文列表 L2 维持 <code>2~3</code>、L4 按峰值调大，配合 Glide <code>RecyclerViewPreloader</code> 与 <code>onViewRecycled</code> 释放资源。</li>
+    <li>动态增删首尾项后按需触发 <code>invalidateItemDecorations()</code>，避免 <code>mDecorInsets</code> 缓存错位。</li>
+    <li>发布前抓取 120Hz Perfetto Trace 验证：<code>RV CreateView &lt; 2.5ms</code>、<code>RV OnBindView &lt; 0.8ms</code>、<code>RV FullInvalidate == 0</code>。</li>
+  </ol>
+</div>
+
+
+        <nav class="page-pager" aria-label="章节翻页">
+  <a class="pager-card" href="./09-120hz-perf-tuning.html"><span class="pager-label">← 上一章</span><span class="pager-title">第 9 章：120Hz 极致流畅调优：HasFixedSize 真相、异步 Inflate 与图片联动</span></a>
+  <a class="pager-card next" href="../index.html"><span class="pager-label">全书完结 · 复习巩固 →</span><span class="pager-title">回到封面总目录</span></a>
+</nav>
+
+        <footer class="manual-footer">
+          <p><strong>Android RecyclerView 内核源码与 120Hz 性能优化电子书</strong> · <a href="../index.html" style="color:var(--accent);text-decoration:none;font-weight:700;">返回电子书封面与总目录</a></p>
+          <p>按 <code>⌘K</code> / <code>Ctrl+K</code> 可跨全书 10 章实时检索源码类名、架构图与踩坑点。</p>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="全书搜索">
+    <div class="search-dialog">
+      <div class="search-input-wrap">
+        <span>🔍</span>
+        <input id="search-input" type="text" data-hint="跨全书 10 章实时检索（如 tryGetViewHolder、GapWorker、Myers、StickyHeader、Inconsistency）..." placeholder="跨全书 10 章实时检索（如 tryGetViewHolder、GapWorker、Myers、StickyHeader、Inconsistency）..." autocomplete="off" />
+        <button id="search-close" class="icon-btn" type="button" style="height:28px;padding:0 10px;font-size:0.78rem;">ESC</button>
+      </div>
+      <div id="search-results" class="search-results"></div>
+    </div>
+  </div>
+
+  <button id="back-to-top" type="button" aria-label="返回顶部" title="返回顶部">↑</button>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/app.js"></script>
+  <script src="../assets/extra.js"></script>
+</body>
+</html>

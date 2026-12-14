@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light" data-font="md">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="戳破 setHasFixedSize(true) 源码生效边界与 wrap_content 截断陷阱，给出 setItemViewCacheSize 科学调参法则，实战 IdleHandler 分帧预热池与 AsyncLayoutInflater 异步预创建，落地 onBind 零分配、PrecomputedTextCompat 与 Glide 预加载联动。" />
+  <title>第 9 章：120Hz 极致流畅调优：HasFixedSize 真相、异步 Inflate 与图片联动 · RecyclerView 源码与调优电子书</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body data-base=".." data-book-id="android-recyclerview-manual" data-chapter-slug="09-120hz-perf-tuning.html" data-chapter-title="第 9 章：120Hz 极致流畅调优：HasFixedSize 真相、异步 Inflate 与图片联动">
+  <div id="reading-progress" aria-hidden="true"></div>
+
+  <header class="top-header">
+    <div class="header-left">
+      <button id="menu-btn" class="menu-btn" aria-label="打开书目导航">☰</button>
+      <a class="brand" href="../index.html">
+        <span>RecyclerView 源码与调优电子书</span>
+        <span class="brand-badge">v2.0 · 10 章电子书</span>
+      </a>
+      <span class="header-chapter-pill">第 09 / 10 章 · 120Hz极限调优</span>
+    </div>
+    <div class="header-right">
+      <button id="search-trigger" class="search-trigger" type="button" aria-label="全书搜索">
+        <span>🔍 <span class="search-text">全书搜索源码 / 踩坑...</span></span>
+        <span class="search-kbd">⌘K</span>
+      </button>
+      <button id="font-toggle" class="icon-btn" type="button" aria-label="调整字号">字号 A</button>
+      <button id="theme-toggle" class="icon-btn" type="button" aria-label="切换主题">🌙 暗黑</button>
+    </div>
+  </header>
+
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+
+  <div class="layout" id="top">
+    <aside id="sidebar" class="sidebar" aria-label="全书目录与本章大纲">
+      <div class="book-progress-bar">
+        <span>📚 阅读进度</span>
+        <strong id="book-progress-text" data-total="10">已读 0 / 10 章</strong>
+      </div>
+      <ul class="module-nav-list" style="margin-bottom:10px;padding-bottom:8px;"><li><a class="module-nav-link" href="../index.html"><span class="mod-num">📖</span><span>返回电子书封面与总目录</span></a></li></ul>
+      <details class="sidebar-part" open><summary>第一篇：插件化架构与数据驱动刷新</summary><ul><li data-track-slug="01-architecture-components.html"><a class="module-nav-link " href="./01-architecture-components.html"><span class="mod-num">01</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">五大组件与拼装</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="02-diffutil-listadapter-payload.html"><a class="module-nav-link " href="./02-diffutil-listadapter-payload.html"><span class="mod-num">02</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">DiffUtil与Payload</span><span class="read-check" title="已阅读">✓</span></a></li></ul></details>
+      <details class="sidebar-part" open><summary>第二篇：布局管线、四级缓存与预取引擎深潜</summary><ul><li data-track-slug="03-three-step-layout-fill.html"><a class="module-nav-link " href="./03-three-step-layout-fill.html"><span class="mod-num">03</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">三步布局与填充</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="04-four-level-cache.html"><a class="module-nav-link " href="./04-four-level-cache.html"><span class="mod-num">04</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">四级缓存内核</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="05-decoration-touchhelper.html"><a class="module-nav-link " href="./05-decoration-touchhelper.html"><span class="mod-num">05</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">装饰器与拖拽</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="06-scroll-gapworker-prefetch.html"><a class="module-nav-link " href="./06-scroll-gapworker-prefetch.html"><span class="mod-num">06</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">滚动与跨帧预取</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="07-animator-notify-cache.html"><a class="module-nav-link " href="./07-animator-notify-cache.html"><span class="mod-num">07</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">动画与notify冲击</span><span class="read-check" title="已阅读">✓</span></a></li></ul></details>
+      <details class="sidebar-part" open><summary>第三篇：复杂列表架构、120Hz 调优与排障宝典</summary><ul><li data-track-slug="08-nested-pool-staggered.html"><a class="module-nav-link " href="./08-nested-pool-staggered.html"><span class="mod-num">08</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">共享池与瀑布流</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="09-120hz-perf-tuning.html"><a class="module-nav-link current" href="./09-120hz-perf-tuning.html"><span class="mod-num">09</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">120Hz极限调优</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="10-jank-pitfalls-appendix.html"><a class="module-nav-link " href="./10-jank-pitfalls-appendix.html"><span class="mod-num">10</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">排障与源码索引</span><span class="read-check" title="已阅读">✓</span></a></li></ul></details>
+      <div class="sidebar-section-title" style="margin-top:12px;border-top:1px solid var(--border-color);padding-top:12px;">
+        <span>本章大纲</span>
+        <span>约 23 分钟</span>
+      </div>
+      <ul class="toc-list">
+        <li><a class="toc-link level-h2" href="#sec-9-1">9.1 setHasFixedSize(true) 源码生效边界与 wrap_content 截断真相</a></li>
+        <li><a class="toc-link level-h2" href="#sec-9-2">9.2 setItemViewCacheSize() 与 RecycledViewPool 科学调参矩阵</a></li>
+        <li><a class="toc-link level-h2" href="#sec-9-3">9.3 消除 CreateView 尖刺：IdleHandler 预热池与 AsyncLayoutInflater</a></li>
+        <li><a class="toc-link level-h3" href="#sec-9-3-idle-prewarm">路线一：IdleHandler 分帧预热 RecycledViewPool（零线程风险，首屏 0 Inflate）</a></li>
+        <li><a class="toc-link level-h3" href="#sec-9-3-async-inflate">路线二：AsyncLayoutInflater 后台线程异步预解析实战与避坑</a></li>
+        <li><a class="toc-link level-h2" href="#sec-9-4">9.4 onBindViewHolder 零分配规范、富文本预计算与 Glide 预加载联动</a></li>
+        <li><a class="toc-link level-h3" href="#sec-9-4-zero-alloc">onBindViewHolder 120Hz 零对象分配铁律（目标 &lt; 0.8ms）</a></li>
+        <li><a class="toc-link level-h3" href="#sec-9-4-glide">Glide 图片预加载联动与 Fling 节流最佳实践</a></li>
+        <li><a class="toc-link level-h3" href="#sec-9-4-perfetto">Perfetto 6 大官方 Trace Tag 精准定位清单</a></li>
+      </ul>
+    </aside>
+
+    <main class="main-content">
+      <div class="content-container">
+        <div class="breadcrumb">
+          <a href="../index.html">📖 全书封面</a>
+          <span>/</span>
+          <span>第 09 章 · 120Hz极限调优</span>
+          <span>·</span>
+          <span class="read-time-pill">预计阅读 23 分钟</span>
+        </div>
+
+        <section class="hero module-hero">
+          <div class="hero-tags">
+            <span class="hero-tag">第三篇 · 第 9 章</span>
+            <span class="hero-tag">AndroidX RecyclerView 1.3.2+</span><span class="hero-tag">Kotlin 实战 + Framework Java 源码</span>
+          </div>
+          <h1>第 9 章：120Hz 极致流畅调优：HasFixedSize 真相、异步 Inflate 与图片联动</h1>
+          <p class="hero-desc">戳破 setHasFixedSize(true) 源码生效边界与 wrap_content 截断陷阱，给出 setItemViewCacheSize 科学调参法则，实战 IdleHandler 分帧预热池与 AsyncLayoutInflater 异步预创建，落地 onBind 零分配、PrecomputedTextCompat 与 Glide 预加载联动。</p>
+        </section>
+
+<div class="callout note">
+  <div class="callout-title">🎯 本章核心问题（带着问题读源码）</div>
+  <ol>
+    <li>网上几乎每篇优化文章都推荐加 <code>setHasFixedSize(true)</code>——它到底在源码哪一行生效？为什么说它对“滚动过程”零加速，且在 <code>wrap_content</code> 下会导致新增数据被截断隐藏？</li>
+    <li>把 <code>setItemViewCacheSize()</code> 从默认的 2 盲目调到 20，为什么中低端机图文 Feed 流会直接 OOM？L2 缓存与 L4 共享池在内存预算上该如何科学配比？</li>
+    <li>冷启动进入首页或快速滚动遇到超重卡片时，如何结合 <code>IdleHandler</code> 分帧预热池与 <code>AsyncLayoutInflater</code> 后台异步解析 XML，将首屏 <code>CreateView</code> 尖刺归零？</li>
+    <li>在 120Hz（<strong>8.33ms/帧</strong>）高压下，<code>onBindViewHolder</code> 零分配规范、<code>PrecomputedTextCompat</code> 后台文本排版与 Glide 滑动预加载该如何协同落地？</li>
+  </ol>
+</div>
+
+<!-- ==================== SECTION 9.1 ==================== -->
+<section class="doc-section" id="sec-9-1">
+  <h2>9.1 setHasFixedSize(true) 源码生效边界与 wrap_content 截断真相</h2>
+  <p><code>recyclerView.setHasFixedSize(true)</code> 恐怕是 Android 界被误解最深的优化开关之一——不少开发者以为它能让“列表滑动更快”。打开 <code>RecyclerView.RecyclerViewDataObserver.triggerUpdateProcessor()</code> 源码，真相立现：<strong>它对滑动过程没有任何直接加速，它优化的是局部数据增删改（<code>notifyItemInserted / Removed / Changed / Moved</code>）时的布局重算范围！</strong></p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <div class="code-title"><span class="lang-pill lang-java">Java</span><span>RecyclerView.RecyclerViewDataObserver.triggerUpdateProcessor() — setHasFixedSize 唯一核心生效点</span></div>
+      <button class="copy-btn" type="button">复制</button>
+    </div>
+    <pre><code data-lang="java">// 调用 notifyItemInserted / Removed / Changed / Moved 时均收敛到此方法：
+void triggerUpdateProcessor() {
+    // 【核心分叉】只有当 mHasFixedSize == true 且已 attach 窗口时才走捷径！
+    if (POST_UPDATES_ON_ANIMATION &amp;&amp; mHasFixedSize &amp;&amp; mIsAttached) {
+        // 捷径：只调度 RecyclerView 内部消费更新并局部重排子 View，
+        // 彻底绕过 View.requestLayout()，绝不牵连整个 Activity View 树重走 measure/layout！
+        ViewCompat.postOnAnimation(RecyclerView.this, mUpdateChildViewsRunnable);
+    } else {
+        // 慢路径：向上冒泡 View.requestLayout()，导致 CoordinatorLayout / ConstraintLayout / 兄弟 View 全员重测！
+        mAdapterUpdateDuringMeasure = true;
+        requestLayout();
+    }
+}
+
+// 对比：notifyDataSetChanged() 走的是 onChanged()，无视 mHasFixedSize，永远强制 requestLayout()！
+@Override
+public void onChanged() {
+    assertNotInLayoutOrScroll(null);
+    mState.mStructureChanged = true;
+    processDataSetCompletelyChanged(true);
+    if (!mAdapterHelper.hasPendingUpdates()) {
+        requestLayout(); // 无论是否 setHasFixedSize(true)，全量刷新必然冒泡 requestLayout！
+    }
+}</code></pre>
+  </div>
+
+  <div class="callout warn">
+    <div class="callout-title">⚠️ 严禁踩雷：wrap_content 列表为什么绝对不能设 setHasFixedSize(true)？</div>
+    <ul>
+      <li><strong>契约本质</strong>：<code>setHasFixedSize(true)</code> 是你向框架签署的保证书——“无论 Adapter 增删多少条数据，<strong>RecyclerView 自身的外框宽高绝不会发生变化</strong>”。注意：它限制的是 <em>RecyclerView 容器自身</em>尺寸，而不是每个 Item 高度是否一致（Item 高度可以各不相同！）。</li>
+      <li><strong>截断惨剧</strong>：如果 XML 写了 <code>layout_height="wrap_content"</code>（例如弹框里的自适应选项列表）却强行设了 <code>setHasFixedSize(true)</code>，当数据从 2 条增至 5 条时，框架走捷径跳过 <code>requestLayout()</code>，父容器永远不会重新测量它，新加的 3 条数据会被直接裁剪在视口外！</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ==================== SECTION 9.2 ==================== -->
+<section class="doc-section" id="sec-9-2">
+  <h2>9.2 setItemViewCacheSize() 与 RecycledViewPool 科学调参矩阵</h2>
+  <p>调整缓存容量不是越大越好，本质上是<strong>主线程 CPU（免 onBind / 免 Inflate）与堆内存（Bitmap / View 树常驻）之间的帕累托权衡</strong>。特别容易被忽视的差异在于：<strong>留在 L2 <code>mCachedViews</code> 中的 ViewHolder 不会回调 <code>onViewRecycled()</code></strong>，因此它会死死强引用着卡片上加载的所有高清大图 Drawable 与业务状态对象！</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>业务列表形态</th>
+          <th>推荐 L2 <code>setItemViewCacheSize</code></th>
+          <th>推荐 L4 <code>setMaxRecycledViews</code></th>
+          <th>调优核心依据</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>纯文本 / 轻量设置 / IM 聊天</strong></td>
+          <td><code>4 ~ 6</code></td>
+          <td>核心类型 <code>8 ~ 12</code></td>
+          <td>单卡内存占用极低（&lt;100KB），放大 L2 可让高频上下翻看消息几乎零 rebind</td>
+        </tr>
+        <tr>
+          <td><strong>重图文 Feed 流 / 电商瀑布流</strong></td>
+          <td>维持默认 <code>2 ~ 3</code></td>
+          <td>高频卡片 <code>12 ~ 16</code></td>
+          <td>严控 L2 防止滞留十几张大图 Bitmap 引发 OOM；把容量配给 L4（入池前会调 <code>onViewRecycled</code> 释放图片）</td>
+        </tr>
+        <tr>
+          <td><strong>全屏短视频流（类似抖音）</strong></td>
+          <td><code>1 ~ 2</code></td>
+          <td>视频卡 <code>3 ~ 4</code></td>
+          <td>单卡携带 <code>SurfaceView / TextureView</code> 与播放器，过度缓存极易引发显存 / 解码器耗尽</td>
+        </tr>
+        <tr>
+          <td><strong>单向超长列表（几乎不回滑）</strong></td>
+          <td><strong>至少保留 <code>2</code></strong>（严禁设 0）</td>
+          <td>按单屏数 <code>× 1.5</code></td>
+          <td><code>GapWorker</code> 跨帧预取建好的下一屏 ViewHolder 正是落盘在 L2，设 0 会废掉预取！</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ==================== SECTION 9.3 ==================== -->
+<section class="doc-section" id="sec-9-3">
+  <h2>9.3 消除 CreateView 尖刺：IdleHandler 预热池与 AsyncLayoutInflater</h2>
+  <p>在 120Hz（8.33ms/帧）的严苛约束下，单个复杂 XML 卡片的 <code>LayoutInflater.inflate()</code> 往往就要吃掉 <strong>4~8ms</strong>——只要同一帧内出现 2 张从未创建过的新 <code>viewType</code>，必然连掉 2~3 帧！工程上成熟的破局方案有两条路线：<strong>主线程空闲分帧预热（推荐首选）</strong>与<strong>后台线程异步预解析</strong>。</p>
+
+  <h3 id="sec-9-3-idle-prewarm">路线一：IdleHandler 分帧预热 RecycledViewPool（零线程风险，首屏 0 Inflate）</h3>
+  <p>在进入页面等待接口返回的 150~350ms 空白窗口，或首屏渲染完成后的消息队列空闲间隙，利用 <code>Looper.myQueue().addIdleHandler</code> <strong>每次空闲仅预创建 1 个 ViewHolder</strong> 塞入 <code>RecycledViewPool</code>，彻底打散峰值耗时，且 100% 运行在主线程、天然兼容一切自定义 View 与系统主题：</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <div class="code-title"><span class="lang-pill lang-kotlin">Kotlin</span><span>PoolPrewarmer.kt — 分帧 IdleHandler 预热 RecycledViewPool（不阻塞首帧与触摸）</span></div>
+      <button class="copy-btn" type="button">复制</button>
+    </div>
+    <pre><code data-lang="kotlin">package com.example.feed.perf
+
+import android.os.Looper
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.recyclerview.widget.RecyclerView
+
+/**
+ * 利用主线程空闲间隙，每轮 Idle 仅创建一个 ViewHolder 填入 RecycledViewPool，
+ * 将冷启动首屏与新类型卡片露头的 CreateView 尖刺平摊归零。
+ */
+fun RecyclerView.prewarmViewPool(
+    lifecycleOwner: LifecycleOwner,
+    viewType: Int,
+    targetCount: Int
+) {
+    val adapterRef = this.adapter ?: return
+    val pool = this.recycledViewPool
+    pool.setMaxRecycledViews(viewType, maxOf(targetCount, 8))
+
+    var cancelled = false
+    lifecycleOwner.lifecycle.addObserver(object : DefaultLifecycleObserver {
+        override fun onDestroy(owner: LifecycleOwner) {
+            cancelled = true
+        }
+    })
+
+    Looper.myQueue().addIdleHandler {
+        if (cancelled || !isAttachedToWindow) return@addIdleHandler false
+        if (pool.getRecycledViewCount(viewType) &gt;= targetCount) {
+            return@addIdleHandler false // 达到预热配额，自动注销
+        }
+        // 单次仅创建 1 个（~2-3ms），绝不阻塞下一帧触摸响应或绘制
+        val holder = adapterRef.createViewHolder(this, viewType)
+        pool.putRecycledView(holder)
+        true // 返回 true，等待下一次主线程空闲继续预热下一个
+    }
+}</code></pre>
+  </div>
+
+  <h3 id="sec-9-3-async-inflate">路线二：AsyncLayoutInflater 后台线程异步预解析实战与避坑</h3>
+  <p>如果页面启动时主线程本身极其繁忙（例如首页冷启动同时要初始化大量 SDK），可以使用 AndroidX <code>AsyncLayoutInflater</code>（或其协程升级版）在后台工作线程把超重 XML 提前 inflate 成 <code>View</code>，再回调主线程封装进 <code>ViewHolder</code> 塞进共享 <code>RecycledViewPool</code>：</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <div class="code-title"><span class="lang-pill lang-kotlin">Kotlin</span><span>AsyncPoolPreloader.kt — 后台异步 Inflate 注入 RecycledViewPool 封装</span></div>
+      <button class="copy-btn" type="button">复制</button>
+    </div>
+    <pre><code data-lang="kotlin">package com.example.feed.perf
+
+import android.view.View
+import android.view.ViewGroup
+import androidx.asynclayoutinflater.view.AsyncLayoutInflater
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.recyclerview.widget.RecyclerView
+
+fun RecyclerView.prewarmAsync(
+    lifecycleOwner: LifecycleOwner,
+    layoutResId: Int,
+    count: Int,
+    holderFactory: (View) -&gt; RecyclerView.ViewHolder
+) {
+    val inflater = AsyncLayoutInflater(context)
+    val pool = recycledViewPool
+    pool.setMaxRecycledViews(layoutResId, maxOf(count, 8))
+
+    repeat(count) {
+        inflater.inflate(layoutResId, this as ViewGroup) { view, _, _ -&gt;
+            // 回调已自动切回主线程：先检查页面是否存活，防止销毁后泄漏
+            if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                val vh = holderFactory(view)
+                // 注意：手写反射或由 Adapter.createViewHolder 包装设置 mItemViewType 与 layoutResId 一致
+                pool.putRecycledView(vh)
+            }
+        }
+    }
+}</code></pre>
+  </div>
+
+  <div class="callout source">
+    <div class="callout-title">🔍 AsyncLayoutInflater 三大必知线程限制（踩中即崩溃）</div>
+    <ol>
+      <li><strong>子线程禁止创建依赖主线程 Looper 的控件</strong>：例如内部在构造函数里直接 <code>new Handler()</code>（无参）或初始化 <code>WebView</code> / <code>SurfaceView</code> 的自定义控件，在后台线程 inflate 会直接抛异常并降级回主线程重解析！</li>
+      <li><strong>不支持 <code>LayoutInflater.Factory2</code>（如 AppCompat 自动替换控件需显式传 <code>AppCompatActivity</code> Context）</strong>：原生 <code>AsyncLayoutInflater</code> 内部新建的 <code>BasicInflater</code> 默认不会继承 <code>AppCompatDelegate</code> 的换肤/兼容性 View 替换，实战中往往需自定义支持 <code>AppCompatDelegate</code> 的 <code>AsyncLayoutInflater</code>。</li>
+      <li><strong>视图层级瘦身治本</strong>：把超过 5 层的嵌套 <code>LinearLayout</code> / <code>RelativeLayout</code> 压平为单层 <code>ConstraintLayout</code>（或自定义轻量 <code>ViewGroup</code>），配合 <code>ViewStub</code> 懒加载低频徽章/折叠面板，才是永不过时的基本功！</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ==================== SECTION 9.4 ==================== -->
+<section class="doc-section" id="sec-9-4">
+  <h2>9.4 onBindViewHolder 零分配规范、富文本预计算与 Glide 预加载联动</h2>
+
+  <h3 id="sec-9-4-zero-alloc">onBindViewHolder 120Hz 零对象分配铁律（目标 &lt; 0.8ms）</h3>
+  <p>高速 Fling 期间，主线程每秒要执行 60~120 次 <code>onBindViewHolder()</code>。必须把它当成图形渲染引擎的“热循环（Hot Loop）”来写：</p>
+  <ul>
+    <li><strong>监听器全员前移至 <code>ViewHolder.init</code></strong>：严禁在 <code>onBind</code> 里写 <code>setOnClickListener { ... }</code> 生成匿名 Lambda 对象。</li>
+    <li><strong>零临时对象与零字符串/日期/正则重计算</strong>：严禁在 <code>onBind</code> 中 <code>SimpleDateFormat</code>、<code>Regex</code>、<code>Color.parseColor()</code> 或拼接复杂 <code>SpannableStringBuilder</code>——全部前置到 <code>ViewModel / Repository</code> 的 <code>Dispatchers.Default</code> 协程中产出即拿即用的 <code>UiState</code> 字段！</li>
+    <li><strong>长文本后台预排版（<code>PrecomputedTextCompat</code>）</strong>：新闻摘要、长评论等动辄消耗 2~4ms 测字（<code>StaticLayout</code>）的文本，利用 AndroidX <code>PrecomputedTextCompat.getTextFuture()</code> 在后台线程完成字形测量，主线程 <code>AppCompatTextView.setTextFuture()</code> 仅需 <strong>0.1ms</strong>！</li>
+  </ul>
+
+  <h3 id="sec-9-4-glide">Glide 图片预加载联动与 Fling 节流最佳实践</h3>
+  <p>图文 Feed 流中，用户看到“图片滑出来白屏半秒才闪现”或者“高速甩动时图片疯狂解码抢占 CPU 掉帧”，可以通过 <strong>Glide <code>RecyclerViewPreloader</code> 提前预取 + Fling 高速期动态暂停/恢复 + <code>onViewRecycled</code> 及时清理请求</strong>三管齐下彻底解决：</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <div class="code-title"><span class="lang-pill lang-kotlin">Kotlin</span><span>GlideRecyclerIntegration.kt — Glide 预加载联动、高刷 Fling 节流与回收释放</span></div>
+      <button class="copy-btn" type="button">复制</button>
+    </div>
+    <pre><code data-lang="kotlin">// 1. 绑定 Glide RecyclerViewPreloader：在用户滚动到第 N 项时，后台提前解码第 N+1 ~ N+5 项进内存缓存！
+val sizeProvider = FixedPreloadSizeProvider&lt;FeedItem&gt;(cardWidthPx, cardHeightPx)
+val modelProvider = object : ListPreloader.PreloadModelProvider&lt;FeedItem&gt; {
+    override fun getPreloadItems(position: Int): List&lt;FeedItem&gt; =
+        listOfNotNull(feedAdapter.currentList.getOrNull(position))
+
+    override fun getPreloadRequestBuilder(item: FeedItem): RequestBuilder&lt;*&gt; =
+        Glide.with(fragment)
+            .load(item.coverUrl)
+            .override(cardWidthPx, cardHeightPx) // 必须与 onBindViewHolder 尺寸完全一致，确保 100% 命中 MemoryCache！
+}
+// maxPreload = 5 表示提前预加载前方 5 张卡片的封面图
+val preloader = RecyclerViewPreloader(Glide.with(fragment), modelProvider, sizeProvider, 5)
+recyclerView.addOnScrollListener(preloader)
+
+// 2. 低端机 / 超多图瀑布流：极速 Fling 期间按需暂停新图片解码，停稳或慢滑时瞬间恢复
+recyclerView.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+    override fun onScrollStateChanged(rv: RecyclerView, newState: Int) {
+        val rm = Glide.with(fragment)
+        if (newState == RecyclerView.SCROLL_STATE_SETTLING) {
+            rm.pauseRequests() // 高速甩动期间把全部 CPU/IO 留给主线程 120Hz 渲染
+        } else {
+            rm.resumeRequests()
+        }
+    }
+})
+
+// 3. 在 Adapter.onViewRecycled 中及时取消滑出屏幕进入 L4 池的无效网络/解码任务，防止串台与带宽浪费
+override fun onViewRecycled(holder: FeedViewHolder) {
+    super.onViewRecycled(holder)
+    Glide.with(holder.itemView).clear(holder.coverImageView)
+}</code></pre>
+  </div>
+
+  <h3 id="sec-9-4-perfetto">Perfetto 6 大官方 Trace Tag 精准定位清单</h3>
+  <p>AndroidX RecyclerView 源码已内置高颗粒度 <code>TraceCompat</code> 埋点。抓取 Perfetto 后直接在 Timeline 搜索以下 6 个标签即可秒级锁定瓶颈：</p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Perfetto Trace Tag</th>
+          <th>源码埋点位置</th>
+          <th>健康阈值 (120Hz)</th>
+          <th>超标时的直接优化动作</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><code>RV Scroll</code></td><td><code>RecyclerView.scrollStep()</code></td><td>&lt; 2.5 ms</td><td>整体滚动总耗时，展开其子 Slice 继续定位</td></tr>
+        <tr><td><code>RV CreateView</code></td><td><code>Adapter.createViewHolder()</code></td><td>&lt; 2.5 ms</td><td>压平 XML、拆 ViewStub、调大 Pool、加 IdleHandler 预热</td></tr>
+        <tr><td><code>RV OnBindView</code></td><td><code>Adapter.bindViewHolder()</code></td><td>&lt; 0.8 ms</td><td>清理临时对象分配、前置格式化计算、上 PrecomputedText</td></tr>
+        <tr><td><code>RV Prefetch</code></td><td><code>GapWorker.run()</code></td><td>&lt; 3.5 ms</td><td>确认帧间预取是否正常触发，避免被阻塞或 deadline 过紧</td></tr>
+        <tr><td><code>RV Nested Prefetch</code></td><td><code>GapWorker.prefetchInnerRecyclerView</code></td><td>&lt; 3.0 ms</td><td>检查嵌套横向 RV 是否正确配置 <code>initialPrefetchItemCount</code></td></tr>
+        <tr><td><code>RV FullInvalidate</code></td><td><code>dispatchLayoutStep2</code> 全量重绘</td><td><strong>应为 0 次！</strong></td><td>排查哪里调用了 <code>notifyDataSetChanged()</code>，立即替换 DiffUtil</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<div class="callout tip">
+  <div class="callout-title">✅ 本章核心速记 / 实践检查清单</div>
+  <ul>
+    <li><strong>HasFixedSize 边界</strong>：仅宽高固定或 <code>match_parent</code> 时设为 <code>true</code>（省去局部更新冒泡 <code>requestLayout</code>）；<code>wrap_content</code> 严禁开启，否则新增项会被截断。</li>
+    <li><strong>缓存容量配比</strong>：重图文列表 L2 保持 <code>2~3</code> 防 OOM，把预算投向 L4 <code>RecycledViewPool</code>（<code>12~16</code>），并在 <code>onViewRecycled</code> 释放图片与协程。</li>
+    <li><strong>消灭 CreateView 尖刺</strong>：冷启动空白窗口用 <code>IdleHandler</code> 分帧预热池；超重 XML 谨慎使用 <code>AsyncLayoutInflater</code> 并严守主线程 Looper 限制。</li>
+    <li><strong>数据绑定与图片联动</strong>：坚持 <code>onBindViewHolder</code> 零对象分配 + <code>PrecomputedTextCompat</code> + Glide <code>RecyclerViewPreloader</code> 尺寸精确对齐。</li>
+  </ul>
+</div>
+
+
+        <nav class="page-pager" aria-label="章节翻页">
+  <a class="pager-card" href="./08-nested-pool-staggered.html"><span class="pager-label">← 上一章</span><span class="pager-title">第 8 章：多 Tab 共享缓存池、复杂嵌套列表与瀑布流治理实战</span></a>
+  <a class="pager-card next" href="./10-jank-pitfalls-appendix.html"><span class="pager-label">下一章 →</span><span class="pager-title">第 10 章：120Hz 掉帧诊断树、Top 18 线上踩坑与 20 类源码索引</span></a>
+</nav>
+
+        <footer class="manual-footer">
+          <p><strong>Android RecyclerView 内核源码与 120Hz 性能优化电子书</strong> · <a href="../index.html" style="color:var(--accent);text-decoration:none;font-weight:700;">返回电子书封面与总目录</a></p>
+          <p>按 <code>⌘K</code> / <code>Ctrl+K</code> 可跨全书 10 章实时检索源码类名、架构图与踩坑点。</p>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="全书搜索">
+    <div class="search-dialog">
+      <div class="search-input-wrap">
+        <span>🔍</span>
+        <input id="search-input" type="text" data-hint="跨全书 10 章实时检索（如 tryGetViewHolder、GapWorker、Myers、StickyHeader、Inconsistency）..." placeholder="跨全书 10 章实时检索（如 tryGetViewHolder、GapWorker、Myers、StickyHeader、Inconsistency）..." autocomplete="off" />
+        <button id="search-close" class="icon-btn" type="button" style="height:28px;padding:0 10px;font-size:0.78rem;">ESC</button>
+      </div>
+      <div id="search-results" class="search-results"></div>
+    </div>
+  </div>
+
+  <button id="back-to-top" type="button" aria-label="返回顶部" title="返回顶部">↑</button>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/app.js"></script>
+  <script src="../assets/extra.js"></script>
+</body>
+</html>

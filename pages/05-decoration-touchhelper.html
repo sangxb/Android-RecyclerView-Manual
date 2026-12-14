@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light" data-font="md">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="图解 getItemOffsets / onDraw / onDrawOver 在渲染管线中的图层叠加顺序与 mDecorInsets 缓存失效机制，手写零分配吸顶分组 StickyHeaderDecoration 与等分网格间距，深入 ItemTouchHelper 原理并落地拖拽排序与侧滑删除。" />
+  <title>第 5 章：ItemDecoration 绘制引擎与 ItemTouchHelper 拖拽侧滑实战 · RecyclerView 源码与调优电子书</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body data-base=".." data-book-id="android-recyclerview-manual" data-chapter-slug="05-decoration-touchhelper.html" data-chapter-title="第 5 章：ItemDecoration 绘制引擎与 ItemTouchHelper 拖拽侧滑实战">
+  <div id="reading-progress" aria-hidden="true"></div>
+
+  <header class="top-header">
+    <div class="header-left">
+      <button id="menu-btn" class="menu-btn" aria-label="打开书目导航">☰</button>
+      <a class="brand" href="../index.html">
+        <span>RecyclerView 源码与调优电子书</span>
+        <span class="brand-badge">v2.0 · 10 章电子书</span>
+      </a>
+      <span class="header-chapter-pill">第 05 / 10 章 · 装饰器与拖拽</span>
+    </div>
+    <div class="header-right">
+      <button id="search-trigger" class="search-trigger" type="button" aria-label="全书搜索">
+        <span>🔍 <span class="search-text">全书搜索源码 / 踩坑...</span></span>
+        <span class="search-kbd">⌘K</span>
+      </button>
+      <button id="font-toggle" class="icon-btn" type="button" aria-label="调整字号">字号 A</button>
+      <button id="theme-toggle" class="icon-btn" type="button" aria-label="切换主题">🌙 暗黑</button>
+    </div>
+  </header>
+
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+
+  <div class="layout" id="top">
+    <aside id="sidebar" class="sidebar" aria-label="全书目录与本章大纲">
+      <div class="book-progress-bar">
+        <span>📚 阅读进度</span>
+        <strong id="book-progress-text" data-total="10">已读 0 / 10 章</strong>
+      </div>
+      <ul class="module-nav-list" style="margin-bottom:10px;padding-bottom:8px;"><li><a class="module-nav-link" href="../index.html"><span class="mod-num">📖</span><span>返回电子书封面与总目录</span></a></li></ul>
+      <details class="sidebar-part" open><summary>第一篇：插件化架构与数据驱动刷新</summary><ul><li data-track-slug="01-architecture-components.html"><a class="module-nav-link " href="./01-architecture-components.html"><span class="mod-num">01</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">五大组件与拼装</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="02-diffutil-listadapter-payload.html"><a class="module-nav-link " href="./02-diffutil-listadapter-payload.html"><span class="mod-num">02</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">DiffUtil与Payload</span><span class="read-check" title="已阅读">✓</span></a></li></ul></details>
+      <details class="sidebar-part" open><summary>第二篇：布局管线、四级缓存与预取引擎深潜</summary><ul><li data-track-slug="03-three-step-layout-fill.html"><a class="module-nav-link " href="./03-three-step-layout-fill.html"><span class="mod-num">03</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">三步布局与填充</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="04-four-level-cache.html"><a class="module-nav-link " href="./04-four-level-cache.html"><span class="mod-num">04</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">四级缓存内核</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="05-decoration-touchhelper.html"><a class="module-nav-link current" href="./05-decoration-touchhelper.html"><span class="mod-num">05</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">装饰器与拖拽</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="06-scroll-gapworker-prefetch.html"><a class="module-nav-link " href="./06-scroll-gapworker-prefetch.html"><span class="mod-num">06</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">滚动与跨帧预取</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="07-animator-notify-cache.html"><a class="module-nav-link " href="./07-animator-notify-cache.html"><span class="mod-num">07</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">动画与notify冲击</span><span class="read-check" title="已阅读">✓</span></a></li></ul></details>
+      <details class="sidebar-part" open><summary>第三篇：复杂列表架构、120Hz 调优与排障宝典</summary><ul><li data-track-slug="08-nested-pool-staggered.html"><a class="module-nav-link " href="./08-nested-pool-staggered.html"><span class="mod-num">08</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">共享池与瀑布流</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="09-120hz-perf-tuning.html"><a class="module-nav-link " href="./09-120hz-perf-tuning.html"><span class="mod-num">09</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">120Hz极限调优</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="10-jank-pitfalls-appendix.html"><a class="module-nav-link " href="./10-jank-pitfalls-appendix.html"><span class="mod-num">10</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">排障与源码索引</span><span class="read-check" title="已阅读">✓</span></a></li></ul></details>
+      <div class="sidebar-section-title" style="margin-top:12px;border-top:1px solid var(--border-color);padding-top:12px;">
+        <span>本章大纲</span>
+        <span>约 29 分钟</span>
+      </div>
+      <ul class="toc-list">
+        <li><a class="toc-link level-h2" href="#sec-5-1">5.1 ItemDecoration 三大回调执行时机与渲染图层管线</a></li>
+        <li><a class="toc-link level-h3" href="#sec-5-1-insets-cache">mDecorInsets 缓存真相与 invalidateItemDecorations()</a></li>
+        <li><a class="toc-link level-h2" href="#sec-5-2">5.2 实战：零分配吸顶分组 StickyHeaderDecoration 与网格均分间距</a></li>
+        <li><a class="toc-link level-h3" href="#sec-5-2-sticky">零对象分配的吸顶分组头（含顶推挤压动效与 ItemAnimator 同步）</a></li>
+        <li><a class="toc-link level-h3" href="#sec-5-2-grid-spacing">网格等宽均分间距公式（终结 GridLayoutManager 列宽不等痛点）</a></li>
+        <li><a class="toc-link level-h2" href="#sec-5-3">5.3 ItemTouchHelper 源码驱动原理与拖拽排序 / 侧滑删除实战</a></li>
+        <li><a class="toc-link level-h3" href="#sec-5-3-callback-code">完整生产级实战：手柄拖拽排序 + 红色底槽侧滑删除</a></li>
+      </ul>
+    </aside>
+
+    <main class="main-content">
+      <div class="content-container">
+        <div class="breadcrumb">
+          <a href="../index.html">📖 全书封面</a>
+          <span>/</span>
+          <span>第 05 章 · 装饰器与拖拽</span>
+          <span>·</span>
+          <span class="read-time-pill">预计阅读 29 分钟</span>
+        </div>
+
+        <section class="hero module-hero">
+          <div class="hero-tags">
+            <span class="hero-tag">第二篇 · 第 5 章</span>
+            <span class="hero-tag">AndroidX RecyclerView 1.3.2+</span><span class="hero-tag">Kotlin 实战 + Framework Java 源码</span>
+          </div>
+          <h1>第 5 章：ItemDecoration 绘制引擎与 ItemTouchHelper 拖拽侧滑实战</h1>
+          <p class="hero-desc">图解 getItemOffsets / onDraw / onDrawOver 在渲染管线中的图层叠加顺序与 mDecorInsets 缓存失效机制，手写零分配吸顶分组 StickyHeaderDecoration 与等分网格间距，深入 ItemTouchHelper 原理并落地拖拽排序与侧滑删除。</p>
+        </section>
+
+<div class="callout note">
+  <div class="callout-title">🎯 本章核心问题（带着问题读源码）</div>
+  <ol>
+    <li><code>ItemDecoration</code> 的 <code>getItemOffsets</code>、<code>onDraw</code> 与 <code>onDrawOver</code> 分别在 <code>RecyclerView</code> 渲染管线的哪三个精准时机执行？图层上下叠放关系是怎样的？</li>
+    <li>为什么动态删掉第 0 项后，新的第 0 项依然残留着原来的网格间距或顶部分割线？<code>LayoutParams.mDecorInsets</code> 缓存机制是如何运作的？</li>
+    <li>如何用零对象分配的 <code>ItemDecoration</code> 手写出带“下一组顶推挤压（Push-Up）”且兼容 <code>ItemAnimator</code> 位移动画的吸顶分组头？</li>
+    <li><code>ItemTouchHelper</code> 并没有修改 <code>RecyclerView</code> 源码，它是如何仅凭组合 <code>OnItemTouchListener</code> + <code>ItemDecoration</code> + <code>ChildDrawingOrderCallback</code> 就实现跟手拖拽排序与丝滑侧滑删除的？</li>
+  </ol>
+</div>
+
+<!-- ==================== SECTION 5.1 ==================== -->
+<section class="doc-section" id="sec-5-1">
+  <h2>5.1 ItemDecoration 三大回调执行时机与渲染图层管线</h2>
+  <p><code>ItemDecoration</code> 是 <code>RecyclerView</code> 插件化设计中最具代表性的“装饰器模式”典范。在不需要污染任何 Item XML 布局、不破坏 <code>Adapter</code> 位置索引的前提下，它精准切入了 <code>RecyclerView</code> 的<strong>测量（Measure）</strong>、<strong>背景层绘制（Draw Under）</strong>和<strong>前景浮层绘制（Draw Over）</strong>三个关键时间点，并支持同时挂载多个装饰器按添加顺序串联叠加。</p>
+
+  <div class="diagram-card">
+    <svg viewBox="0 0 920 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="ItemDecoration 三大回调在 RecyclerView 渲染管线中的执行顺序与图层叠加图">
+      <defs>
+        <marker id="ch5-arr-sky" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,1 L10,5 L0,9 z" fill="#38bdf8"/>
+        </marker>
+        <marker id="ch5-arr-em" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,1 L10,5 L0,9 z" fill="#34d399"/>
+        </marker>
+        <marker id="ch5-arr-amb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,1 L10,5 L0,9 z" fill="#fbbf24"/>
+        </marker>
+      </defs>
+
+      <!-- Left: Pipeline Execution Order -->
+      <rect x="16" y="14" width="560" height="302" rx="12" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/>
+      <text x="34" y="38" fill="#38bdf8" font-size="13" font-weight="800">单帧渲染管线中的 ItemDecoration 精确切入点</text>
+
+      <!-- Step 1: getItemOffsets -->
+      <rect x="34" y="54" width="524" height="54" rx="8" fill="#1e293b" stroke="#a78bfa" stroke-width="1.8"/>
+      <text x="48" y="76" fill="#c4b5fd" font-size="12" font-weight="800">① 测量期：LayoutManager.measureChildWithMargins()</text>
+      <text x="48" y="96" fill="#cbd5e1" font-size="10.5">→ getItemDecorInsetsForChild(child) 遍历所有 Decoration 累加 getItemOffsets() 存入 mDecorInsets</text>
+
+      <path d="M 296 108 L 296 124" stroke="#38bdf8" stroke-width="2" marker-end="url(#ch5-arr-sky)"/>
+
+      <!-- Step 2: onDraw -->
+      <rect x="34" y="124" width="524" height="50" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="1.8"/>
+      <text x="48" y="145" fill="#7dd3fc" font-size="12" font-weight="800">② 底层绘制：RecyclerView.onDraw(canvas)</text>
+      <text x="48" y="164" fill="#cbd5e1" font-size="10.5">→ 遍历调用每个 Decoration.onDraw(c, this, mState)（绘制在所有子 Item 下层！）</text>
+
+      <path d="M 296 174 L 296 190" stroke="#34d399" stroke-width="2" marker-end="url(#ch5-arr-em)"/>
+
+      <!-- Step 3: dispatchDraw -->
+      <rect x="34" y="190" width="524" height="44" rx="8" fill="#064e3b" stroke="#34d399" stroke-width="1.8"/>
+      <text x="48" y="216" fill="#d1fae5" font-size="12" font-weight="800">③ 子视图绘制：ViewGroup.dispatchDraw(canvas) — 绘制所有可见 Item ViewHolder</text>
+
+      <path d="M 296 234 L 296 250" stroke="#fbbf24" stroke-width="2" marker-end="url(#ch5-arr-amb)"/>
+
+      <!-- Step 4: onDrawOver -->
+      <rect x="34" y="250" width="524" height="50" rx="8" fill="#451a03" stroke="#fbbf24" stroke-width="1.8"/>
+      <text x="48" y="271" fill="#fde68a" font-size="12" font-weight="800">④ 前景浮层绘制：RecyclerView.draw(canvas) 末尾（super.draw 之后）</text>
+      <text x="48" y="290" fill="#fef3c7" font-size="10.5">→ 遍历调用每个 Decoration.onDrawOver(c, this, mState)（盖在所有 Item 之上：吸顶头/水印！）</text>
+
+      <!-- Right: Z-Order Stack Visual -->
+      <rect x="594" y="14" width="310" height="302" rx="12" fill="#0f172a" stroke="#fbbf24" stroke-width="1.5"/>
+      <text x="612" y="38" fill="#fbbf24" font-size="13" font-weight="800">Canvas Z 轴视觉图层叠放顺序</text>
+
+      <!-- Top Layer: onDrawOver -->
+      <rect x="622" y="64" width="254" height="58" rx="9" fill="#451a03" stroke="#fbbf24" stroke-width="2"/>
+      <text x="749" y="88" text-anchor="middle" fill="#fef3c7" font-size="12.5" font-weight="800">顶层：onDrawOver() 浮层</text>
+      <text x="749" y="107" text-anchor="middle" fill="#fde68a" font-size="10.5">StickyHeader 吸顶栏 · 拖拽阴影 · 顶部渐变</text>
+
+      <!-- Middle Layer: Item Views -->
+      <rect x="622" y="138" width="254" height="68" rx="9" fill="#064e3b" stroke="#34d399" stroke-width="2"/>
+      <text x="749" y="162" text-anchor="middle" fill="#d1fae5" font-size="12.5" font-weight="800">中层：Item 子 View (dispatchDraw)</text>
+      <text x="749" y="180" text-anchor="middle" fill="#a7f3d0" font-size="10.5">被 mDecorInsets 四周撑开透明安全边界</text>
+      <text x="749" y="195" text-anchor="middle" fill="#6ee7b7" font-size="10">（卡片自身背景会遮盖未留隙的 onDraw）</text>
+
+      <!-- Bottom Layer: onDraw -->
+      <rect x="622" y="222" width="254" height="68" rx="9" fill="#1e3a5f" stroke="#38bdf8" stroke-width="2"/>
+      <text x="749" y="246" text-anchor="middle" fill="#e0f2fe" font-size="12.5" font-weight="800">底层：onDraw() 背景与分割线</text>
+      <text x="749" y="264" text-anchor="middle" fill="#7dd3fc" font-size="10.5">在 mDecorInsets 预留的缝隙中露出：</text>
+      <text x="749" y="279" text-anchor="middle" fill="#cbd5e1" font-size="10">分割线 · 时间轴连线 · 侧滑红色底槽</text>
+    </svg>
+    <div class="diagram-caption">图 5-1：ItemDecoration 三大回调在 RecyclerView 渲染管线中的精确时机与 Canvas Z 轴图层关系</div>
+  </div>
+
+  <h3 id="sec-5-1-insets-cache">mDecorInsets 缓存真相与 invalidateItemDecorations()</h3>
+  <p>为了避免每次滚动测量都重复回调所有 <code>ItemDecoration.getItemOffsets()</code>，<code>RecyclerView</code> 在每个子项的 <code>RecyclerView.LayoutParams</code> 中维护了两个关键字段：<code>final Rect mDecorInsets</code> 与 <code>boolean mInsetsDirty = true</code>。只有当 <code>mInsetsDirty == true</code> 时，<code>getItemDecorInsetsForChild(child)</code> 才会重新遍历装饰器链计算并回写缓存。</p>
+  <div class="callout warn">
+    <div class="callout-title">⚠️ 经典错位陷阱：局部插入/删除首尾项后必须刷新 Insets</div>
+    <p>假如你的装饰器规则是“第 0 项 <code>outRect.top = 16dp</code>，其余项 <code>outRect.top = 0</code>”，当你调用 <code>notifyItemRemoved(0)</code> 删除原第 0 项后，原来的第 1 项顺延成为新的第 0 项，但因为它的 <code>ViewHolder</code> 被 L1 <code>mAttachedScrap</code> 原地复用且 <code>mInsetsDirty</code> 仍为 <code>false</code>，结果新的第 0 项顶部间距依然是 <code>0</code>！<strong>修复</strong>：在改变依赖位置规则的增删操作后调用 <code>recyclerView.invalidateItemDecorations()</code>，源码会立刻把所有屏内及 L2 缓存项的 <code>mInsetsDirty</code> 全部置 <code>true</code> 并触发重排。</p>
+  </div>
+</section>
+
+<!-- ==================== SECTION 5.2 ==================== -->
+<section class="doc-section" id="sec-5-2">
+  <h2>5.2 实战：零分配吸顶分组 StickyHeaderDecoration 与网格均分间距</h2>
+
+  <h3 id="sec-5-2-sticky">零对象分配的吸顶分组头（含顶推挤压动效与 ItemAnimator 同步）</h3>
+  <p>下面这份生产级 Kotlin <code>StickyHeaderDecoration</code> 完整整合了三大回调：① <code>getItemOffsets</code> 仅为每组首项顶部撑开 <code>headerHeightPx</code>；② <code>onDraw</code> 绘制随列表滚动的普通组头，并叠加 <code>child.translationY</code> 确保与增删动画同步不脱节；③ <code>onDrawOver</code> 绘制顶部吸顶浮层，当下一组标题靠近时自动向上平滑顶推挤压（Push-Up），且全程复用 <code>Paint</code> 与 <code>FontMetrics</code> 实现 120Hz 零内存分配：</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <div class="code-title"><span class="lang-pill lang-kotlin">Kotlin</span><span>StickyHeaderDecoration.kt — 生产级吸顶分组与顶推挤压装饰器</span></div>
+      <button class="copy-btn" type="button">复制</button>
+    </div>
+    <pre><code data-lang="kotlin">package com.example.feed.widget
+
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
+import android.view.View
+import androidx.recyclerview.widget.RecyclerView
+
+class StickyHeaderDecoration(
+    private val headerHeightPx: Int,
+    private val horizontalPaddingPx: Int,
+    private val groupTitleProvider: (position: Int) -&gt; String?
+) : RecyclerView.ItemDecoration() {
+
+    private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#F1F5F9")
+        style = Paint.Style.FILL
+    }
+    private val dividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#CBD5E1")
+        strokeWidth = 1f
+    }
+    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#0F172A")
+        textSize = 36f
+        isFakeBoldText = true
+    }
+    private val fontMetrics = Paint.FontMetrics() // 复用对象，避免 onDraw 逐帧分配 GC
+
+    private fun isGroupFirstItem(position: Int): Boolean {
+        if (position &lt; 0) return false
+        if (position == 0) return groupTitleProvider(0) != null
+        val cur = groupTitleProvider(position) ?: return false
+        val prev = groupTitleProvider(position - 1)
+        return cur != prev
+    }
+
+    // 1. 测量阶段：为每组首项顶部预留分组标题高度
+    override fun getItemOffsets(outRect: Rect, view: View, parent: RecyclerView, state: RecyclerView.State) {
+        val pos = parent.getChildAdapterPosition(view)
+        if (pos != RecyclerView.NO_POSITION &amp;&amp; isGroupFirstItem(pos)) {
+            outRect.top = headerHeightPx
+        }
+    }
+
+    // 2. 底层绘制：随列表正常滚动的所有分组头
+    override fun onDraw(c: Canvas, parent: RecyclerView, state: RecyclerView.State) {
+        val left = parent.paddingLeft.toFloat()
+        val right = (parent.width - parent.paddingRight).toFloat()
+        for (i in 0 until parent.childCount) {
+            val child = parent.getChildAt(i)
+            val pos = parent.getChildAdapterPosition(child)
+            if (pos == RecyclerView.NO_POSITION || !isGroupFirstItem(pos)) continue
+            val title = groupTitleProvider(pos) ?: continue
+            // 关键：加上 child.translationY，避免 ItemAnimator 位移期间标题与卡片分离
+            val bottom = child.top.toFloat() + child.translationY
+            drawHeaderBox(c, left, bottom - headerHeightPx, right, bottom, title)
+        }
+    }
+
+    // 3. 前景浮层：顶部吸顶栏 + 下一组接近时的丝滑顶推挤压
+    override fun onDrawOver(c: Canvas, parent: RecyclerView, state: RecyclerView.State) {
+        if (parent.childCount == 0) return
+        val firstChild = parent.getChildAt(0)
+        val firstPos = parent.getChildAdapterPosition(firstChild)
+        if (firstPos == RecyclerView.NO_POSITION) return
+        val currentTitle = groupTitleProvider(firstPos) ?: return
+
+        val left = parent.paddingLeft.toFloat()
+        val right = (parent.width - parent.paddingRight).toFloat()
+        var stickyTop = parent.paddingTop.toFloat()
+
+        for (i in 1 until parent.childCount) {
+            val nextChild = parent.getChildAt(i)
+            val nextPos = parent.getChildAdapterPosition(nextChild)
+            if (nextPos != RecyclerView.NO_POSITION &amp;&amp; isGroupFirstItem(nextPos)) {
+                val nextHeaderTop = nextChild.top.toFloat() + nextChild.translationY - headerHeightPx
+                if (nextHeaderTop &lt; stickyTop + headerHeightPx) {
+                    stickyTop = nextHeaderTop - headerHeightPx // 顶推挤压！
+                }
+                break
+            }
+        }
+
+        c.save()
+        c.clipRect(left, parent.paddingTop.toFloat(), right, parent.height.toFloat())
+        drawHeaderBox(c, left, stickyTop, right, stickyTop + headerHeightPx, currentTitle)
+        c.restore()
+    }
+
+    private fun drawHeaderBox(c: Canvas, left: Float, top: Float, right: Float, bottom: Float, title: String) {
+        c.drawRect(left, top, right, bottom, bgPaint)
+        c.drawLine(left, bottom, right, bottom, dividerPaint)
+        textPaint.getFontMetrics(fontMetrics)
+        val baseline = (top + bottom) / 2f - (fontMetrics.ascent + fontMetrics.descent) / 2f
+        c.drawText(title, left + horizontalPaddingPx, baseline, textPaint)
+    }
+}</code></pre>
+  </div>
+
+  <h3 id="sec-5-2-grid-spacing">网格等宽均分间距公式（终结 GridLayoutManager 列宽不等痛点）</h3>
+  <p>给 3 列网格加间距时，新手常写“第 0/1 列 <code>outRect.right = 12dp</code>，第 2 列 <code>0</code>”——结果第 2 列卡片比前两列凭空宽了 12dp！原因在于 <code>GridLayoutManager</code> 是先均分总宽度，再从每一列格子内扣除 <code>outRect.left + outRect.right</code>。因此要保证<strong>每列卡片内容宽度严格相等</strong>，必须让每一列的 <code>left + right</code> 总和恒定：</p>
+  <div class="code-block">
+    <div class="code-header">
+      <div class="code-title"><span class="lang-pill lang-kotlin">Kotlin</span><span>GridSpacingDecoration.kt — 数学严格等宽的多列网格间距装饰器</span></div>
+      <button class="copy-btn" type="button">复制</button>
+    </div>
+    <pre><code data-lang="kotlin">class GridSpacingDecoration(
+    private val spanCount: Int,
+    private val spacingPx: Int,
+    private val includeEdge: Boolean = false
+) : RecyclerView.ItemDecoration() {
+
+    override fun getItemOffsets(outRect: Rect, view: View, parent: RecyclerView, state: RecyclerView.State) {
+        val pos = parent.getChildAdapterPosition(view)
+        if (pos == RecyclerView.NO_POSITION) return
+        // 若配合 GridLayoutManager SpanSizeLookup 存在通栏 Header，可从 lp.spanIndex 直接取准确列号！
+        val lp = view.layoutParams as? GridLayoutManager.LayoutParams
+        val column = lp?.spanIndex ?: (pos % spanCount)
+
+        if (includeEdge) {
+            // 每列 left + right = (spanCount + 1) * spacingPx / spanCount（恒定等宽！）
+            outRect.left = spacingPx - column * spacingPx / spanCount
+            outRect.right = (column + 1) * spacingPx / spanCount
+            if (pos &lt; spanCount) outRect.top = spacingPx
+            outRect.bottom = spacingPx
+        } else {
+            // 不含左右外边距：每列 left + right = (spanCount - 1) * spacingPx / spanCount（恒定等宽！）
+            outRect.left = column * spacingPx / spanCount
+            outRect.right = spacingPx - (column + 1) * spacingPx / spanCount
+            if (pos &gt;= spanCount) outRect.top = spacingPx
+        }
+    }
+}</code></pre>
+  </div>
+</section>
+
+<!-- ==================== SECTION 5.3 ==================== -->
+<section class="doc-section" id="sec-5-3">
+  <h2>5.3 ItemTouchHelper 源码驱动原理与拖拽排序 / 侧滑删除实战</h2>
+  <p><code>ItemTouchHelper</code> 是官方提供的列表手势交互引擎，能以极低成本为列表赋予<strong>长按拖拽排序（Drag &amp; Drop）</strong>和<strong>左右侧滑删除（Swipe to Dismiss）</strong>能力。翻开 <code>ItemTouchHelper.attachToRecyclerView()</code> 源码，你会惊叹它竟然直接复用了 <code>RecyclerView</code> 已有的三大扩展接口，零侵入内核：</p>
+  <ol>
+    <li><strong><code>addOnItemTouchListener(mOnItemTouchListener)</code></strong>：在事件分发最前端截获手指触摸轨迹，通过 <code>GestureDetectorCompat</code> 识别长按或水平滑动阈值，锁定当前被拖拽/侧滑的目标 <code>ViewHolder</code>。</li>
+    <li><strong><code>extends RecyclerView.ItemDecoration</code></strong>：<code>ItemTouchHelper</code> 自己本身就是一个 <code>ItemDecoration</code>！在 <code>onDraw()</code> / <code>onDrawOver()</code> 中逐帧更新目标卡片的 <code>translationX / translationY</code>（与 <code>ItemTouchUIUtil</code> 联动提升 <code>elevation</code> 阴影），并计算与周围卡片的重叠面积，越过阈值时回调 <code>Callback.onMove()</code> 触发 <code>notifyItemMoved()</code>；拖到列表顶部/底部边缘时自动启动 <code>mScrollRunnable</code> 加速滚屏！</li>
+    <li><strong><code>setChildDrawingOrderCallback()</code></strong>（API &lt; 21 兼容）与 <strong><code>ViewCompat.setElevation()</code></strong>：保证被拖起来的卡片永远悬浮绘制在所有兄弟卡片最上方，绝不被下方 Item 遮挡。</li>
+  </ol>
+
+  <h3 id="sec-5-3-callback-code">完整生产级实战：手柄拖拽排序 + 红色底槽侧滑删除</h3>
+  <p>实际产品中，拖拽排序往往不仅支持长按，还要求按住右侧“三横线拖拽手柄（Drag Handle）”<strong>即时零延迟起拖</strong>，同时侧滑时卡片底层平滑露出红色删除背景与图标：</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <div class="code-title"><span class="lang-pill lang-kotlin">Kotlin</span><span>TaskTouchCallback.kt — 生产级拖拽排序、即时手柄起拖与红色底槽侧滑删除</span></div>
+      <button class="copy-btn" type="button">复制</button>
+    </div>
+    <pre><code data-lang="kotlin">package com.example.task.ui
+
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
+import androidx.recyclerview.widget.ItemTouchHelper
+import androidx.recyclerview.widget.RecyclerView
+
+interface TaskTouchContract {
+    fun onItemMove(fromPosition: Int, toPosition: Int): Boolean
+    fun onItemSwiped(position: Int)
+    fun onDragFinished() // 松手后一次性同步持久化顺序（避免拖拽过程中频繁写库/调接口！）
+}
+
+class TaskTouchCallback(
+    private val contract: TaskTouchContract,
+    private val deleteIcon: Drawable?
+) : ItemTouchHelper.Callback() {
+
+    private val swipeBg = ColorDrawable(Color.parseColor("#EF4444"))
+    private var isDragging = false
+
+    // 1. 声明支持的拖拽方向与侧滑方向（可按 viewType 精细控制：例如 Header 禁用拖拽与侧滑）
+    override fun getMovementFlags(rv: RecyclerView, viewHolder: RecyclerView.ViewHolder): Int {
+        if (viewHolder.itemViewType == VIEW_TYPE_HEADER) {
+            return makeMovementFlags(0, 0)
+        }
+        val dragFlags = ItemTouchHelper.UP or ItemTouchHelper.DOWN
+        val swipeFlags = ItemTouchHelper.START // 仅允许向左滑动删除，避免误触系统边缘返回手势
+        return makeMovementFlags(dragFlags, swipeFlags)
+    }
+
+    // 若希望只能通过右侧拖拽手柄 touchHelper.startDrag(vh) 触发，这里返回 false
+    override fun isLongPressDragEnabled(): Boolean = true
+
+    override fun isItemViewSwipeEnabled(): Boolean = true
+
+    // 2. 拖拽跨过目标卡片阈值时实时回调：交换内存列表并调用 adapter.notifyItemMoved(from, to)
+    override fun onMove(
+        rv: RecyclerView,
+        viewHolder: RecyclerView.ViewHolder,
+        target: RecyclerView.ViewHolder
+    ): Boolean {
+        val from = viewHolder.bindingAdapterPosition
+        val to = target.bindingAdapterPosition
+        if (from == RecyclerView.NO_POSITION || to == RecyclerView.NO_POSITION) return false
+        if (target.itemViewType == VIEW_TYPE_HEADER) return false
+        isDragging = true
+        return contract.onItemMove(from, to)
+    }
+
+    // 3. 侧滑越过逃逸速度/宽度阈值松手后触发删除
+    override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
+        val pos = viewHolder.bindingAdapterPosition
+        if (pos != RecyclerView.NO_POSITION) {
+            contract.onItemSwiped(pos)
+        }
+    }
+
+    // 4. 视觉反馈：选中起拖时轻微放大 + 抬高阴影；松手 clearView 时恢复原状并持久化排序
+    override fun onSelectedChanged(viewHolder: RecyclerView.ViewHolder?, actionState: Int) {
+        super.onSelectedChanged(viewHolder, actionState)
+        if (actionState == ItemTouchHelper.ACTION_STATE_DRAG &amp;&amp; viewHolder != null) {
+            viewHolder.itemView.animate().scaleX(1.03f).scaleY(1.03f).setDuration(120).start()
+            viewHolder.itemView.elevation = 16f
+        }
+    }
+
+    override fun clearView(rv: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
+        super.clearView(rv, viewHolder)
+        viewHolder.itemView.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
+        viewHolder.itemView.elevation = 0f
+        if (isDragging) {
+            isDragging = false
+            contract.onDragFinished() // 松手落定后再提交最新顺序至 ViewModel / Room
+        }
+    }
+
+    // 5. 侧滑期间在卡片底层绘制红色删除背景与居中垃圾桶图标
+    override fun onChildDraw(
+        c: Canvas,
+        rv: RecyclerView,
+        viewHolder: RecyclerView.ViewHolder,
+        dX: Float,
+        dY: Float,
+        actionState: Int,
+        isCurrentlyActive: Boolean
+    ) {
+        if (actionState == ItemTouchHelper.ACTION_STATE_SWIPE &amp;&amp; dX &lt; 0) {
+            val itemView = viewHolder.itemView
+            swipeBg.setBounds(
+                (itemView.right + dX.toInt()).coerceAtLeast(itemView.left),
+                itemView.top,
+                itemView.right,
+                itemView.bottom
+            )
+            swipeBg.draw(c)
+
+            deleteIcon?.let { icon -&gt;
+                val margin = (itemView.height - icon.intrinsicHeight) / 2
+                val top = itemView.top + margin
+                val right = itemView.right - margin
+                icon.setBounds(right - icon.intrinsicWidth, top, right, top + icon.intrinsicHeight)
+                c.save()
+                c.clipRect(swipeBg.bounds)
+                icon.draw(c)
+                c.restore()
+            }
+        }
+        super.onChildDraw(c, rv, viewHolder, dX, dY, actionState, isCurrentlyActive)
+    }
+
+    companion object {
+        private const val VIEW_TYPE_HEADER = 100
+    }
+}</code></pre>
+  </div>
+
+  <div class="callout warn">
+    <div class="callout-title">⚠️ 拖拽排序 + ListAdapter 配合的经典防抖技巧</div>
+    <p>如果在 <code>onMove()</code> 拖拽过程中每换一格就调用 <code>ListAdapter.submitList()</code>，后台异步 Diff 的延迟会导致卡片跟手抖动！正确做法是：拖拽期间直接对 Adapter 内部临时列表执行 <code>Collections.swap(workingList, from, to)</code> 并同步调 <code>notifyItemMoved(from, to)</code>（触发 L1 <code>mAttachedScrap</code> 纯位移动画，零重绑、绝对丝滑），等用户<strong>松手触发 <code>clearView()</code></strong> 时，再把最终顺序一次性回写 ViewModel 持久化！</p>
+  </div>
+</section>
+
+<div class="callout tip">
+  <div class="callout-title">✅ 本章核心速记 / 实践检查清单</div>
+  <ul>
+    <li><strong>图层顺序</strong>：<code>getItemOffsets</code> 测量占位 → <code>onDraw</code> 画在 Item 之下 → <code>dispatchDraw</code> 画 Item 本身 → <code>onDrawOver</code> 画在所有 Item 之上（吸顶头必用）。</li>
+    <li><strong>缓存刷新</strong>：局部增删影响了按位置判定的间距规则时，务必调用 <code>recyclerView.invalidateItemDecorations()</code> 刷新 <code>mInsetsDirty</code>。</li>
+    <li><strong>零分配铁律</strong>：<code>ItemDecoration.onDraw / onDrawOver</code> 每帧最多运行 120 次，严禁在内部 <code>new Paint / Rect / ColorDrawable</code>，且坐标要叠加 <code>child.translationY</code>。</li>
+    <li><strong>ItemTouchHelper 最佳实践</strong>：拖拽中用同步 <code>notifyItemMoved</code> 保持跟手，松手在 <code>clearView()</code> 统一落盘持久化；侧滑优先只开 <code>START</code> 避免与 Android 全面屏边缘右滑返回手势打架。</li>
+  </ul>
+</div>
+
+
+        <nav class="page-pager" aria-label="章节翻页">
+  <a class="pager-card" href="./04-four-level-cache.html"><span class="pager-label">← 上一章</span><span class="pager-title">第 4 章：四级缓存复用状态机源码深潜与交互模拟器</span></a>
+  <a class="pager-card next" href="./06-scroll-gapworker-prefetch.html"><span class="pager-label">下一章 →</span><span class="pager-title">第 6 章：ViewFlinger 滚动引擎、GapWorker 跨帧预取与嵌套滑动</span></a>
+</nav>
+
+        <footer class="manual-footer">
+          <p><strong>Android RecyclerView 内核源码与 120Hz 性能优化电子书</strong> · <a href="../index.html" style="color:var(--accent);text-decoration:none;font-weight:700;">返回电子书封面与总目录</a></p>
+          <p>按 <code>⌘K</code> / <code>Ctrl+K</code> 可跨全书 10 章实时检索源码类名、架构图与踩坑点。</p>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="全书搜索">
+    <div class="search-dialog">
+      <div class="search-input-wrap">
+        <span>🔍</span>
+        <input id="search-input" type="text" data-hint="跨全书 10 章实时检索（如 tryGetViewHolder、GapWorker、Myers、StickyHeader、Inconsistency）..." placeholder="跨全书 10 章实时检索（如 tryGetViewHolder、GapWorker、Myers、StickyHeader、Inconsistency）..." autocomplete="off" />
+        <button id="search-close" class="icon-btn" type="button" style="height:28px;padding:0 10px;font-size:0.78rem;">ESC</button>
+      </div>
+      <div id="search-results" class="search-results"></div>
+    </div>
+  </div>
+
+  <button id="back-to-top" type="button" aria-label="返回顶部" title="返回顶部">↑</button>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/app.js"></script>
+  <script src="../assets/extra.js"></script>
+</body>
+</html>

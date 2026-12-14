@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light" data-font="md">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="全景状态机图解 L1 Scrap → L2 CachedViews → L3 ViewCacheExtension → L4 RecycledViewPool，讲透 Scrap 与 Recycle 本质区别，逐行剖析 tryGetViewHolderForPositionByDeadline() 与 recycleViewHolderInternal()，内置交互式四级缓存查找模拟器。" />
+  <title>第 4 章：四级缓存复用状态机源码深潜与交互模拟器 · RecyclerView 源码与调优电子书</title>
+  <link rel="stylesheet" href="../assets/styles.css" />
+</head>
+<body data-base=".." data-book-id="android-recyclerview-manual" data-chapter-slug="04-four-level-cache.html" data-chapter-title="第 4 章：四级缓存复用状态机源码深潜与交互模拟器">
+  <div id="reading-progress" aria-hidden="true"></div>
+
+  <header class="top-header">
+    <div class="header-left">
+      <button id="menu-btn" class="menu-btn" aria-label="打开书目导航">☰</button>
+      <a class="brand" href="../index.html">
+        <span>RecyclerView 源码与调优电子书</span>
+        <span class="brand-badge">v2.0 · 10 章电子书</span>
+      </a>
+      <span class="header-chapter-pill">第 04 / 10 章 · 四级缓存内核</span>
+    </div>
+    <div class="header-right">
+      <button id="search-trigger" class="search-trigger" type="button" aria-label="全书搜索">
+        <span>🔍 <span class="search-text">全书搜索源码 / 踩坑...</span></span>
+        <span class="search-kbd">⌘K</span>
+      </button>
+      <button id="font-toggle" class="icon-btn" type="button" aria-label="调整字号">字号 A</button>
+      <button id="theme-toggle" class="icon-btn" type="button" aria-label="切换主题">🌙 暗黑</button>
+    </div>
+  </header>
+
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+
+  <div class="layout" id="top">
+    <aside id="sidebar" class="sidebar" aria-label="全书目录与本章大纲">
+      <div class="book-progress-bar">
+        <span>📚 阅读进度</span>
+        <strong id="book-progress-text" data-total="10">已读 0 / 10 章</strong>
+      </div>
+      <ul class="module-nav-list" style="margin-bottom:10px;padding-bottom:8px;"><li><a class="module-nav-link" href="../index.html"><span class="mod-num">📖</span><span>返回电子书封面与总目录</span></a></li></ul>
+      <details class="sidebar-part" open><summary>第一篇：插件化架构与数据驱动刷新</summary><ul><li data-track-slug="01-architecture-components.html"><a class="module-nav-link " href="./01-architecture-components.html"><span class="mod-num">01</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">五大组件与拼装</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="02-diffutil-listadapter-payload.html"><a class="module-nav-link " href="./02-diffutil-listadapter-payload.html"><span class="mod-num">02</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">DiffUtil与Payload</span><span class="read-check" title="已阅读">✓</span></a></li></ul></details>
+      <details class="sidebar-part" open><summary>第二篇：布局管线、四级缓存与预取引擎深潜</summary><ul><li data-track-slug="03-three-step-layout-fill.html"><a class="module-nav-link " href="./03-three-step-layout-fill.html"><span class="mod-num">03</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">三步布局与填充</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="04-four-level-cache.html"><a class="module-nav-link current" href="./04-four-level-cache.html"><span class="mod-num">04</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">四级缓存内核</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="05-decoration-touchhelper.html"><a class="module-nav-link " href="./05-decoration-touchhelper.html"><span class="mod-num">05</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">装饰器与拖拽</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="06-scroll-gapworker-prefetch.html"><a class="module-nav-link " href="./06-scroll-gapworker-prefetch.html"><span class="mod-num">06</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">滚动与跨帧预取</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="07-animator-notify-cache.html"><a class="module-nav-link " href="./07-animator-notify-cache.html"><span class="mod-num">07</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">动画与notify冲击</span><span class="read-check" title="已阅读">✓</span></a></li></ul></details>
+      <details class="sidebar-part" open><summary>第三篇：复杂列表架构、120Hz 调优与排障宝典</summary><ul><li data-track-slug="08-nested-pool-staggered.html"><a class="module-nav-link " href="./08-nested-pool-staggered.html"><span class="mod-num">08</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">共享池与瀑布流</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="09-120hz-perf-tuning.html"><a class="module-nav-link " href="./09-120hz-perf-tuning.html"><span class="mod-num">09</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">120Hz极限调优</span><span class="read-check" title="已阅读">✓</span></a></li><li data-track-slug="10-jank-pitfalls-appendix.html"><a class="module-nav-link " href="./10-jank-pitfalls-appendix.html"><span class="mod-num">10</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">排障与源码索引</span><span class="read-check" title="已阅读">✓</span></a></li></ul></details>
+      <div class="sidebar-section-title" style="margin-top:12px;border-top:1px solid var(--border-color);padding-top:12px;">
+        <span>本章大纲</span>
+        <span>约 30 分钟</span>
+      </div>
+      <ul class="toc-list">
+        <li><a class="toc-link level-h2" href="#sec-4-1">4.1 四级缓存架构全景与设计哲学</a></li>
+        <li><a class="toc-link level-h3" href="#sec-4-1-overview-table">四级缓存核心属性对比总览表</a></li>
+        <li><a class="toc-link level-h2" href="#sec-4-2">4.2 Scrap vs Recycle 本质区别：detachAndScrapAttachedViews 剖析</a></li>
+        <li><a class="toc-link level-h2" href="#sec-4-3">4.3 逐行深潜 tryGetViewHolderForPositionByDeadline() 完整查询源码</a></li>
+        <li><a class="toc-link level-h2" href="#sec-4-4">4.4 回收链路 recycleViewHolderInternal() 与交互式四级缓存模拟器</a></li>
+        <li><a class="toc-link level-h3" href="#sec-4-4-recycle-source">recycleViewHolderInternal() 核心源码与 FIFO 淘汰</a></li>
+        <li><a class="toc-link level-h3" href="#sec-4-4-flags">ViewHolder 核心位标志（Flags）状态机速查</a></li>
+        <li><a class="toc-link level-h3" href="#sec-4-4-simulator">⚡ 交互实验台：四级缓存查询命中与回收模拟器</a></li>
+      </ul>
+    </aside>
+
+    <main class="main-content">
+      <div class="content-container">
+        <div class="breadcrumb">
+          <a href="../index.html">📖 全书封面</a>
+          <span>/</span>
+          <span>第 04 章 · 四级缓存内核</span>
+          <span>·</span>
+          <span class="read-time-pill">预计阅读 30 分钟</span>
+        </div>
+
+        <section class="hero module-hero">
+          <div class="hero-tags">
+            <span class="hero-tag">第二篇 · 第 4 章</span>
+            <span class="hero-tag">AndroidX RecyclerView 1.3.2+</span><span class="hero-tag">Kotlin 实战 + Framework Java 源码</span>
+          </div>
+          <h1>第 4 章：四级缓存复用状态机源码深潜与交互模拟器</h1>
+          <p class="hero-desc">全景状态机图解 L1 Scrap → L2 CachedViews → L3 ViewCacheExtension → L4 RecycledViewPool，讲透 Scrap 与 Recycle 本质区别，逐行剖析 tryGetViewHolderForPositionByDeadline() 与 recycleViewHolderInternal()，内置交互式四级缓存查找模拟器。</p>
+        </section>
+
+<div class="callout note">
+  <div class="callout-title">🎯 本章核心问题（带着问题读源码）</div>
+  <ol>
+    <li>为什么 <code>RecyclerView</code> 需要设计多达 <strong>4 级缓存</strong>？每一级的查找键、默认容量、是否触发 <code>onBindViewHolder</code> 与核心使命分别是什么？</li>
+    <li><code>Scrap</code>（暂存剥离）与 <code>Recycle</code>（离屏回收）本质区别在哪里？为什么 <code>mChangedScrap</code> 只在 <code>Pre-Layout</code> 阶段被查询，<code>Post-Layout</code> 却刻意绕开它？</li>
+    <li>滑出屏幕的 ViewHolder 一定是先进入 L2 <code>mCachedViews</code>、满 2 个再进 L4 <code>RecycledViewPool</code> 吗？哪些标志位会直接让它跳过 L2？</li>
+    <li>如果我在持续单向高速下滑（几乎不回滑），能不能把 <code>setItemViewCacheSize(0)</code> 省内存？这会对 <code>GapWorker</code> 跨帧预取造成什么灾难？</li>
+  </ol>
+</div>
+
+<!-- ==================== SECTION 4.1 ==================== -->
+<section class="doc-section" id="sec-4-1">
+  <h2>4.1 四级缓存架构全景与设计哲学</h2>
+  <p><code>RecyclerView</code> 之所以能在 120Hz（每帧仅 <strong>8.33ms</strong> 预算）高刷屏上丝滑滚动数万条复杂图文卡片，其绝对心脏就是内部类 <code>RecyclerView.Recycler</code> 维护的<strong>四级缓存复用状态机</strong>。不同于 <code>ListView</code> 简陋的“活跃池 + 废弃池”两级裸 <code>View</code> 缓存，<code>RecyclerView</code> 将“布局期间原位暂存（L1）”、“刚滑出屏幕的免重绑热缓存（L2）”、“业务自定义扩展缓存（L3）”和“跨 position / 跨列表共享的冷对象池（L4）”彻底分层，针对每一种滑动与刷新场景做到了极致的 CPU 与内存平衡。</p>
+
+  <div class="diagram-card">
+    <svg viewBox="0 0 920 516" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="RecyclerView 四级缓存查询与回收完整状态机图">
+      <defs>
+        <marker id="ch4-arr-sky" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,1 L10,5 L0,9 z" fill="#38bdf8"/>
+        </marker>
+        <marker id="ch4-arr-em" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,1 L10,5 L0,9 z" fill="#34d399"/>
+        </marker>
+        <marker id="ch4-arr-amb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,1 L10,5 L0,9 z" fill="#fbbf24"/>
+        </marker>
+        <marker id="ch4-arr-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0,1 L10,5 L0,9 z" fill="#f87171"/>
+        </marker>
+      </defs>
+
+      <!-- Left Column: Lookup Pipeline Header -->
+      <rect x="16" y="14" width="560" height="488" rx="12" fill="#0f172a" stroke="#38bdf8" stroke-width="1.5"/>
+      <text x="34" y="38" fill="#38bdf8" font-size="13" font-weight="800">获取路径：tryGetViewHolderForPositionByDeadline(position, dryRun, deadlineNs)</text>
+
+      <!-- L1 -->
+      <rect x="34" y="54" width="524" height="72" rx="9" fill="#1e293b" stroke="#34d399" stroke-width="2"/>
+      <rect x="44" y="64" width="54" height="24" rx="5" fill="#064e3b" stroke="#34d399"/>
+      <text x="71" y="80" text-anchor="middle" fill="#6ee7b7" font-size="11.5" font-weight="800">L1 级</text>
+      <text x="110" y="79" fill="#f8fafc" font-size="13" font-weight="800">Scrap 屏幕内临时暂存（mChangedScrap / mAttachedScrap）</text>
+      <text x="110" y="99" fill="#cbd5e1" font-size="11">• 查找键：position / itemId（仅在 onLayout 期间存在） • 容量：无上限（等于可见项数）</text>
+      <text x="110" y="116" fill="#6ee7b7" font-size="11" font-weight="700">✓ 命中极速返回：免 onCreate，mAttachedScrap 免 onBind（mChangedScrap 仅 Pre-Layout）</text>
+
+      <!-- Miss arrow L1 -> L2 -->
+      <path d="M 296 126 L 296 150" stroke="#38bdf8" stroke-width="2" marker-end="url(#ch4-arr-sky)"/>
+      <text x="306" y="142" fill="#94a3b8" font-size="10">Miss（滚动新露出项）</text>
+
+      <!-- L2 -->
+      <rect x="34" y="150" width="524" height="72" rx="9" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
+      <rect x="44" y="160" width="54" height="24" rx="5" fill="#0c4a6e" stroke="#38bdf8"/>
+      <text x="71" y="176" text-anchor="middle" fill="#7dd3fc" font-size="11.5" font-weight="800">L2 级</text>
+      <text x="110" y="175" fill="#f8fafc" font-size="13" font-weight="800">mCachedViews 离屏热缓存（含 mHiddenViews 校验）</text>
+      <text x="110" y="195" fill="#cbd5e1" font-size="11">• 查找键：精确匹配 position（若开启 hasStableIds 则二次按 itemId 兜底）</text>
+      <text x="110" y="212" fill="#7dd3fc" font-size="11" font-weight="700">✓ 默认容量 2（+ GapWorker 动态扩充）：数据完好，免 onCreate 且免 onBind！FIFO 淘汰</text>
+
+      <!-- Miss arrow L2 -> L3 -->
+      <path d="M 296 222 L 296 246" stroke="#38bdf8" stroke-width="2" marker-end="url(#ch4-arr-sky)"/>
+      <text x="306" y="238" fill="#94a3b8" font-size="10">Miss（未命中精确 position / id）</text>
+
+      <!-- L3 -->
+      <rect x="34" y="246" width="524" height="62" rx="9" fill="#1e293b" stroke="#a78bfa" stroke-width="1.8" stroke-dasharray="5 3"/>
+      <rect x="44" y="256" width="54" height="24" rx="5" fill="#2e1065" stroke="#a78bfa"/>
+      <text x="71" y="272" text-anchor="middle" fill="#d8b4fe" font-size="11.5" font-weight="800">L3 级</text>
+      <text x="110" y="271" fill="#f8fafc" font-size="13" font-weight="800">ViewCacheExtension（业务自定义缓存扩展，默认 null）</text>
+      <text x="110" y="292" fill="#cbd5e1" font-size="11">• 由业务主动 setViewCacheExtension() 注入，按 (recycler, pos, viewType) 返回自定义 View</text>
+
+      <!-- Miss arrow L3 -> L4 -->
+      <path d="M 296 308 L 296 332" stroke="#38bdf8" stroke-width="2" marker-end="url(#ch4-arr-sky)"/>
+      <text x="306" y="324" fill="#94a3b8" font-size="10">Miss（默认跳过）</text>
+
+      <!-- L4 -->
+      <rect x="34" y="332" width="524" height="74" rx="9" fill="#1e293b" stroke="#fbbf24" stroke-width="2"/>
+      <rect x="44" y="342" width="54" height="24" rx="5" fill="#451a03" stroke="#fbbf24"/>
+      <text x="71" y="358" text-anchor="middle" fill="#fde68a" font-size="11.5" font-weight="800">L4 级</text>
+      <text x="110" y="357" fill="#f8fafc" font-size="13" font-weight="800">RecycledViewPool 跨位置 / 跨 RV 共享对象池</text>
+      <text x="110" y="377" fill="#cbd5e1" font-size="11">• 查找键：仅按 viewType 分桶（SparseArray&lt;ScrapData&gt;） • 默认每 viewType 最多 5 个</text>
+      <text x="110" y="395" fill="#fbbf24" font-size="11" font-weight="700">⚠ 入池前已 resetInternal() 清空状态：免 onCreate，但必须重走 onBindViewHolder()！</text>
+
+      <!-- Miss arrow L4 -> Create -->
+      <path d="M 296 406 L 296 430" stroke="#f87171" stroke-width="2" marker-end="url(#ch4-arr-red)"/>
+      <text x="306" y="422" fill="#fca5a5" font-size="10">四级全 Miss（检查 deadlineNs 预算）</text>
+
+      <!-- Fallback: Create -->
+      <rect x="34" y="430" width="524" height="56" rx="9" fill="#450a0a" stroke="#f87171" stroke-width="2"/>
+      <text x="296" y="453" text-anchor="middle" fill="#fecaca" font-size="13" font-weight="800">兜底新建：Adapter.createViewHolder(parent, type)</text>
+      <text x="296" y="472" text-anchor="middle" fill="#fca5a5" font-size="11">LayoutInflater 解析 XML + 构造 ViewHolder → 随后执行 tryBindViewHolderByDeadline() 绑定数据</text>
+
+      <!-- Right Column: Recycle Flow -->
+      <rect x="596" y="14" width="308" height="488" rx="12" fill="#0f172a" stroke="#fbbf24" stroke-width="1.5"/>
+      <text x="614" y="38" fill="#fbbf24" font-size="13" font-weight="800">回收回流路径：Scrap vs Recycle</text>
+
+      <!-- Recycle Source A: onLayout -->
+      <rect x="614" y="56" width="272" height="76" rx="9" fill="#064e3b" stroke="#34d399" stroke-width="1.6"/>
+      <text x="750" y="77" text-anchor="middle" fill="#6ee7b7" font-size="12" font-weight="800">入口 A：布局期间暂存 (Scrap)</text>
+      <text x="750" y="96" text-anchor="middle" fill="#e2e8f0" font-size="10.5">detachAndScrapAttachedViews()</text>
+      <text x="750" y="113" text-anchor="middle" fill="#a7f3d0" font-size="10.5">→ 未脏/可原地复用进 mAttachedScrap</text>
+      <text x="750" y="126" text-anchor="middle" fill="#a7f3d0" font-size="10.5">→ 无 Payload 变更项进 mChangedScrap</text>
+      <path d="M 614 90 L 558 90" stroke="#34d399" stroke-width="2" marker-end="url(#ch4-arr-em)"/>
+
+      <!-- Recycle Source B: Scroll out -->
+      <rect x="614" y="160" width="272" height="84" rx="9" fill="#1e293b" stroke="#38bdf8" stroke-width="1.8"/>
+      <text x="750" y="182" text-anchor="middle" fill="#7dd3fc" font-size="12" font-weight="800">入口 B：滑出视口回收 (Recycle)</text>
+      <text x="750" y="201" text-anchor="middle" fill="#e2e8f0" font-size="10.5">recycleViewHolderInternal(holder)</text>
+      <text x="750" y="218" text-anchor="middle" fill="#cbd5e1" font-size="10.5">校验 !isInvalid &amp;&amp; !isRemoved &amp;&amp;</text>
+      <text x="750" y="233" text-anchor="middle" fill="#cbd5e1" font-size="10.5">!isUpdate &amp;&amp; holder.isRecyclable()</text>
+
+      <!-- Branch 1: Valid -> L2 -->
+      <path d="M 614 196 L 558 196" stroke="#38bdf8" stroke-width="2" marker-end="url(#ch4-arr-sky)"/>
+      <text x="562" y="188" fill="#7dd3fc" font-size="9.5" font-weight="700">干净 VH</text>
+
+      <!-- FIFO Evict Box -->
+      <rect x="614" y="274" width="272" height="86" rx="9" fill="#1e293b" stroke="#fbbf24" stroke-width="1.6"/>
+      <text x="750" y="295" text-anchor="middle" fill="#fde68a" font-size="12" font-weight="800">mCachedViews 满载淘汰 (FIFO)</text>
+      <text x="750" y="314" text-anchor="middle" fill="#e2e8f0" font-size="10.5">size &gt;= mViewCacheMax (默认 2) 时：</text>
+      <text x="750" y="331" text-anchor="middle" fill="#cbd5e1" font-size="10.5">1. recycleCachedViewAt(0) 弹出最早项</text>
+      <text x="750" y="347" text-anchor="middle" fill="#fbbf24" font-size="10.5">2. 清洗状态并降级转入 RecycledViewPool</text>
+
+      <path d="M 750 244 L 750 274" stroke="#fbbf24" stroke-width="1.8" marker-end="url(#ch4-arr-amb)"/>
+      <path d="M 614 345 L 558 362" stroke="#fbbf24" stroke-width="2" marker-end="url(#ch4-arr-amb)"/>
+
+      <!-- Direct to L4 -->
+      <rect x="614" y="392" width="272" height="94" rx="9" fill="#451a03" stroke="#f87171" stroke-width="1.6"/>
+      <text x="750" y="413" text-anchor="middle" fill="#fecaca" font-size="12" font-weight="800">直达 L4 / 丢弃 GC 规则</text>
+      <text x="750" y="432" text-anchor="middle" fill="#e2e8f0" font-size="10.5">• 脏标记(INVALID/REMOVED)跳过 L2 直入 L4</text>
+      <text x="750" y="448" text-anchor="middle" fill="#e2e8f0" font-size="10.5">• Step 3 残留 Scrap 项也统一降级入 L4</text>
+      <text x="750" y="464" text-anchor="middle" fill="#fca5a5" font-size="10.5">• L4 桶满(&gt;=5)则丢弃交由 GC 回收！</text>
+      <text x="750" y="479" text-anchor="middle" fill="#fde68a" font-size="10">• 若 setIsRecyclable(false) 则彻底拒收</text>
+
+      <path d="M 614 422 L 558 388" stroke="#f87171" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#ch4-arr-red)"/>
+    </svg>
+    <div class="diagram-caption">图 4-1：RecyclerView 四级缓存查询链路与 Scrap / Recycle 双回收流转状态机全景图</div>
+  </div>
+
+  <h3 id="sec-4-1-overview-table">四级缓存核心属性对比总览表</h3>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>缓存层级</th>
+          <th>核心字段与数据结构</th>
+          <th>默认容量</th>
+          <th>查找维度</th>
+          <th>命中后是否 rebind</th>
+          <th>核心存在意义</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>L1 · Scrap</strong></td>
+          <td><code>mAttachedScrap</code> (ArrayList)<br><code>mChangedScrap</code> (ArrayList)</td>
+          <td>无固定上限（等于屏内子 View 数）</td>
+          <td><code>position</code> / <code>itemId</code></td>
+          <td><code>mAttachedScrap</code> <strong>否</strong>；<code>mChangedScrap</code> 仅预布局占位</td>
+          <td><code>onLayoutChildren()</code> 重新排版时避免把本来就在屏幕上的 View 销毁重建或重绑</td>
+        </tr>
+        <tr>
+          <td><strong>L2 · Cache</strong></td>
+          <td><code>mCachedViews</code> (ArrayList)</td>
+          <td><strong>2</strong>（<code>DEFAULT_CACHE_SIZE</code>，GapWorker 预取时会动态临时增大）</td>
+          <td>精确 <code>position</code>（或 <code>itemId</code>）</td>
+          <td><strong>否</strong>（数据完好保留，性能仅次于 L1）</td>
+          <td>① 吸收往返微滑手势免 rebind；② <strong>承接 GapWorker 跨帧预取建好的下一屏 ViewHolder！</strong></td>
+        </tr>
+        <tr>
+          <td><strong>L3 · Extension</strong></td>
+          <td><code>mViewCacheExtension</code> (抽象类)</td>
+          <td>由业务自行控制（默认 <code>null</code>）</td>
+          <td><code>(recycler, pos, type)</code></td>
+          <td>取决于业务返回的 View 是否保留了脏标记</td>
+          <td>极特殊定制场景（如固定位置重型广告卡/播放器永不重绑）；99% 业务无需实现</td>
+        </tr>
+        <tr>
+          <td><strong>L4 · Pool</strong></td>
+          <td><code>mRecyclerPool</code> (<code>SparseArray&lt;ScrapData&gt;</code>)</td>
+          <td>每个 <code>viewType</code> 默认 <strong>5</strong> 个（<code>DEFAULT_MAX_SCRAP</code>）</td>
+          <td>仅按 <code>viewType</code> 匹配（LIFO 栈弹出）</td>
+          <td><strong>必须 rebind</strong>（入池前已 <code>resetInternal()</code> 清空状态）</td>
+          <td>复用昂贵的 View 树（省去 XML Inflate），支持 ViewPager2 多 Tab 跨页面共享</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ==================== SECTION 4.2 ==================== -->
+<section class="doc-section" id="sec-4-2">
+  <h2>4.2 Scrap vs Recycle 本质区别：detachAndScrapAttachedViews 剖析</h2>
+  <p>源码面试与线上排障中最容易混淆的一对概念就是 <strong>Scrap（暂存剥离）</strong> 与 <strong>Recycle（离屏回收）</strong>。它们发生的时机、底层 View 操作与 ViewHolder 状态截然不同：</p>
+  <ul>
+    <li><strong>Scrap（面向“仍在屏幕内、只是本帧要重新排版”的 View）</strong>：仅发生在 <code>LayoutManager.onLayoutChildren()</code> 开头（例如局部增删改、<code>requestLayout</code>）。调用 <code>detachAndScrapAttachedViews(recycler)</code> 时，视图只做极其轻量的 <code>detachViewFromParent()</code>（不走 <code>onViewDetachedFromWindow</code>），然后由 <code>recycler.scrapView(view)</code> 放进 L1。几微秒后的 <code>fill()</code> 循环立即按原 position 将其取回并 <code>attachViewToParent()</code>，<strong>零创建、零重绑、零重走 Attach 回调</strong>！</li>
+    <li><strong>Recycle（面向“已经彻底滑出视口或残余无用”的 View）</strong>：发生在滑动 <code>scrollBy()</code> → <code>recycleByLayoutState()</code>，或 Step 3 末尾清理本轮未用完的残余 Scrap 项（<code>removeAndRecycleScrapInt()</code>）。它会执行真实的 <code>removeViewAt()</code> 触发 <code>onViewDetachedFromWindow</code>，再走 <code>recycleViewHolderInternal()</code> 决定进入 L2 还是清洗入 L4。</li>
+  </ul>
+
+  <div class="code-block">
+    <div class="code-header">
+      <div class="code-title"><span class="lang-pill lang-java">Java</span><span>RecyclerView.Recycler.scrapView() — mAttachedScrap 与 mChangedScrap 的精准分流</span></div>
+      <button class="copy-btn" type="button">复制</button>
+    </div>
+    <pre><code data-lang="java">void scrapView(View view) {
+    final ViewHolder holder = getChildViewHolderInt(view);
+    // 分流条件：
+    // 1. 被标记 REMOVED 或 INVALID
+    // 2. 没有被标记 UPDATE（未触发 notifyItemChanged）
+    // 3. 或者虽然 UPDATE 了，但 ItemAnimator 同意原地复用（如传了 Payload 或关闭了 supportsChangeAnimations）
+    if (holder.hasAnyOfTheFlags(ViewHolder.FLAG_REMOVED | ViewHolder.FLAG_INVALID)
+            || !holder.isUpdated()
+            || canReuseUpdatedViewHolder(holder)) {
+        if (holder.isInvalid() &amp;&amp; !holder.isRemoved() &amp;&amp; !mAdapter.hasStableIds()) {
+            throw new IllegalArgumentException("Called scrap view with an invalid view.");
+        }
+        holder.setScrapContainer(this, false);
+        mAttachedScrap.add(holder); // 进入 mAttachedScrap：Post-Layout 秒级免重绑复用！
+    } else {
+        // 走到这里说明：Item 触发了无 Payload 的 notifyItemChanged 且开启了 Change 交叉动画！
+        // 需要保留旧 VH 做淡出，同时另找新 VH 做淡入，故放进 mChangedScrap
+        if (mChangedScrap == null) {
+            mChangedScrap = new ArrayList&lt;ViewHolder&gt;();
+        }
+        holder.setScrapContainer(this, true);
+        mChangedScrap.add(holder);
+    }
+}</code></pre>
+  </div>
+
+  <div class="callout source">
+    <div class="callout-title">🔍 源码关键推论：mChangedScrap 为什么只在 Pre-Layout 被查询？</div>
+    <p>看下节源码的 Step 0：<strong>只有当 <code>mState.isPreLayout() == true</code> 时才会去查 <code>mChangedScrap</code></strong>。道理非常简单：<code>mChangedScrap</code> 装的是“即将被替换淡出的旧内容 ViewHolder”，Pre-Layout 用它记下旧起点坐标；到了 Post-Layout（真实布局）阶段，系统绝不能把旧内容又拿回来展示，必须绕开 <code>mChangedScrap</code>，转而从 L4 Pool 取出或新建第二个 ViewHolder 绑定新数据，从而完成“旧淡出 + 新淡入”的交叉动画（这也是无 Payload 刷新白闪的根源，第 7 章深入拆解）。</p>
+  </div>
+</section>
+
+<!-- ==================== SECTION 4.3 ==================== -->
+<section class="doc-section" id="sec-4-3">
+  <h2>4.3 逐行深潜 tryGetViewHolderForPositionByDeadline() 完整查询源码</h2>
+  <p>无论是 <code>LinearLayoutManager.layoutChunk()</code> 正常铺屏，还是 <code>GapWorker</code> 跨帧预取，索要一个 <code>position</code> 对应的 ViewHolder 最终都会收敛到 <code>RecyclerView.Recycler.tryGetViewHolderForPositionByDeadline()</code>。这 150 行 Java 源码堪称 Android UI 框架的巅峰之作：</p>
+
+  <div class="code-block">
+    <div class="code-header">
+      <div class="code-title"><span class="lang-pill lang-java">Java</span><span>androidx.recyclerview.widget.RecyclerView.Recycler — 四级缓存 6 步查询与绑定源码精注</span></div>
+      <button class="copy-btn" type="button">复制</button>
+    </div>
+    <pre><code data-lang="java">@Nullable
+ViewHolder tryGetViewHolderForPositionByDeadline(int position, boolean dryRun, long deadlineNs) {
+    if (position &lt; 0 || position &gt;= mState.getItemCount()) {
+        throw new IndexOutOfBoundsException("Invalid item position " + position);
+    }
+    boolean fromScrapOrHiddenOrCache = false;
+    ViewHolder holder = null;
+
+    // ==================== STEP 0：仅 Pre-Layout 阶段查 mChangedScrap ====================
+    if (mState.isPreLayout()) {
+        holder = getChangedScrapViewForPosition(position); // 先按 position，再按 stableId
+        fromScrapOrHiddenOrCache = holder != null;
+    }
+
+    // ==================== STEP 1：按 position 查 L1(mAttachedScrap) → Hidden → L2(mCachedViews) ====================
+    if (holder == null) {
+        holder = getScrapOrHiddenOrCachedHolderForPosition(position, dryRun);
+        if (holder != null) {
+            if (!validateViewHolderForOffsetPosition(holder)) {
+                // 关键校验：viewType 是否变了？stableId 是否匹配？位置是否越界？
+                // 校验失败立即标脏并降级送入 L4 RecycledViewPool！
+                if (!dryRun) {
+                    holder.addFlags(ViewHolder.FLAG_INVALID);
+                    if (holder.isScrap()) {
+                        removeDetachedView(holder.itemView, false);
+                        holder.unScrap();
+                    } else if (holder.wasReturnedFromScrap()) {
+                        holder.clearReturnedFromScrapFlag();
+                    }
+                    recycleViewHolderInternal(holder);
+                }
+                holder = null;
+            } else {
+                fromScrapOrHiddenOrCache = true;
+            }
+        }
+    }
+
+    if (holder == null) {
+        // 将布局位置转换为 Adapter 真实位置（考虑 AdapterHelper 挂起偏移）
+        final int offsetPosition = mAdapterHelper.findPositionOffset(position);
+        if (offsetPosition &lt; 0 || offsetPosition &gt;= mAdapter.getItemCount()) {
+            // 【线上 Top 1 崩溃点！】外部异步修改数据源却未同步 notify，直接抛出 Inconsistency detected！
+            throw new IndexOutOfBoundsException("Inconsistency detected. Invalid item position "
+                    + position + "(offset:" + offsetPosition + "). state:" + mState.getItemCount());
+        }
+        final int type = mAdapter.getItemViewType(offsetPosition);
+
+        // ==================== STEP 2：开启 hasStableIds 时，按 itemId 二次搜 L1 &amp; L2 ====================
+        if (mAdapter.hasStableIds()) {
+            holder = getScrapOrCachedViewForId(mAdapter.getItemId(offsetPosition), type, dryRun);
+            if (holder != null) {
+                holder.mPosition = offsetPosition;
+                fromScrapOrHiddenOrCache = true;
+            }
+        }
+
+        // ==================== STEP 3：查 L3 业务自定义 ViewCacheExtension ====================
+        if (holder == null &amp;&amp; mViewCacheExtension != null) {
+            final View view = mViewCacheExtension.getViewForPositionAndType(this, position, type);
+            if (view != null) {
+                holder = getChildViewHolder(view);
+                if (holder == null) {
+                    throw new IllegalArgumentException("getViewForPositionAndType returned a view "
+                            + "which does not have a ViewHolder");
+                }
+            }
+        }
+
+        // ==================== STEP 4：按 viewType 查 L4 RecycledViewPool ====================
+        if (holder == null) {
+            holder = getRecycledViewPool().getRecycledView(type);
+            if (holder != null) {
+                holder.resetInternal(); // 彻底清空内部标志位与 payload，后续必走 onBind
+                if (FORCE_INVALIDATE_DISPLAY_LIST) {
+                    invalidateDisplayListInt(holder);
+                }
+            }
+        }
+
+        // ==================== STEP 5：四级全 Miss → 预算检查 &amp; createViewHolder ====================
+        if (holder == null) {
+            long start = getNanoTime();
+            // GapWorker 预取时会传入有限的 deadlineNs（距下次 VSYNC 剩余时间）；
+            // 若根据指数移动平均耗时预测“来不及创建”，直接返回 null 放弃预取，绝不拖累主线程掉帧！
+            if (deadlineNs != FOREVER_NS
+                    &amp;&amp; !mRecyclerPool.willCreateInTime(type, start, deadlineNs)) {
+                return null;
+            }
+            holder = mAdapter.createViewHolder(RecyclerView.this, type);
+            if (ALLOW_THREAD_GAP_WORK) {
+                // 嵌套 RecyclerView 自动探测：若新卡片内部嵌了横向 RV，登记弱引用以便联动预取！
+                RecyclerView innerView = findNestedRecyclerView(holder.itemView);
+                if (innerView != null) {
+                    holder.mNestedRecyclerView = new WeakReference&lt;&gt;(innerView);
+                }
+            }
+            long end = getNanoTime();
+            // 用 (3/4 旧均值 + 1/4 本次耗时) 更新该 viewType 的 mCreateRunningAverageNs
+            mRecyclerPool.factorInCreateTime(type, end - start);
+        }
+    }
+
+    // ==================== 最终阶段：决定是否需要执行 onBindViewHolder ====================
+    boolean bound = false;
+    if (mState.isPreLayout() &amp;&amp; holder.isBound()) {
+        holder.mPreLayoutPosition = position;
+    } else if (!holder.isBound() || holder.needsUpdate() || holder.isInvalid()) {
+        // 只有 L4 Pool 取出、新创建、或被标脏 UPDATE/INVALID 的 VH 才会进入这里重绑！
+        // L1 mAttachedScrap 与 L2 mCachedViews 正常命中的 VH 满足 isBound() &amp;&amp; !needsUpdate() &amp;&amp; !isInvalid()，彻底跳过！
+        final int offsetPosition = mAdapterHelper.findPositionOffset(position);
+        bound = tryBindViewHolderByDeadline(holder, offsetPosition, position, deadlineNs);
+    }
+
+    return holder;
+}</code></pre>
+  </div>
+</section>
+
+<!-- ==================== SECTION 4.4 ==================== -->
+<section class="doc-section" id="sec-4-4">
+  <h2>4.4 回收链路 recycleViewHolderInternal() 与交互式四级缓存模拟器</h2>
+  <p>当一个子 View 滑出视口或不再被需要时，<code>recycleViewHolderInternal(ViewHolder holder)</code> 精准裁定它是留在昂贵但免重绑的 L2 热缓存（<code>mCachedViews</code>），还是清洗后降级进 L4 共享池（<code>RecycledViewPool</code>），抑或被直接丢弃给 GC。</p>
+
+  <h3 id="sec-4-4-recycle-source">recycleViewHolderInternal() 核心源码与 FIFO 淘汰</h3>
+  <div class="code-block">
+    <div class="code-header">
+      <div class="code-title"><span class="lang-pill lang-java">Java</span><span>RecyclerView.Recycler.recycleViewHolderInternal() — L2 准入门槛、FIFO 淘汰与 L4 降级</span></div>
+      <button class="copy-btn" type="button">复制</button>
+    </div>
+    <pre><code data-lang="java">void recycleViewHolderInternal(ViewHolder holder) {
+    if (holder.isScrap() || holder.itemView.getParent() != null) {
+        throw new IllegalArgumentException("Scrapped or attached views may not be recycled.");
+    }
+    if (holder.isTmpDetached()) {
+        throw new IllegalArgumentException("Tmp detached view should be removed from RecyclerView before it can be recycled");
+    }
+
+    // 检查 transientState（例如正在播 ViewPropertyAnimator 动画，拒绝提前回收）
+    final boolean transientStatePreventsRecycling = holder.doesTransientStatePreventRecycling();
+    final boolean forceRecycle = mAdapter != null
+            &amp;&amp; transientStatePreventsRecycling
+            &amp;&amp; mAdapter.onFailedToRecycleView(holder);
+    boolean cached = false;
+    boolean recycled = false;
+
+    if (forceRecycle || holder.isRecyclable()) {
+        // 【核心准入门槛】只有“数据干净且未删未改”的 ViewHolder 才有资格进入 L2 mCachedViews！
+        if (mViewCacheMax &gt; 0
+                &amp;&amp; !holder.hasAnyOfTheFlags(ViewHolder.FLAG_INVALID
+                | ViewHolder.FLAG_REMOVED
+                | ViewHolder.FLAG_UPDATE
+                | ViewHolder.FLAG_ADAPTER_POSITION_UNKNOWN)) {
+            int cachedViewSize = mCachedViews.size();
+            // L2 满载（默认 >= 2）：FIFO 弹出队头最早进入的项，清洗后降级送入 L4 Pool！
+            if (cachedViewSize &gt;= mViewCacheMax &amp;&amp; cachedViewSize &gt; 0) {
+                recycleCachedViewAt(0); // 内部调用 addViewHolderToRecycledViewPool(vh, true)
+                cachedViewSize--;
+            }
+
+            int targetCacheIndex = cachedViewSize;
+            if (ALLOW_THREAD_GAP_WORK &amp;&amp; cachedViewSize &gt; 0
+                    &amp;&amp; !mPrefetchRegistry.lastPrefetchIncludedPosition(holder.mPosition)) {
+                // 细节保护：防止把刚由 GapWorker 预取进来的下一屏热项顶到队头被先淘汰
+                int cacheIndex = cachedViewSize - 1;
+                while (cacheIndex &gt;= 0) {
+                    int cachedPos = mCachedViews.get(cacheIndex).mPosition;
+                    if (!mPrefetchRegistry.lastPrefetchIncludedPosition(cachedPos)) break;
+                    cacheIndex--;
+                }
+                targetCacheIndex = cacheIndex + 1;
+            }
+            mCachedViews.add(targetCacheIndex, holder);
+            cached = true;
+        }
+        // 未进入 L2（如 L2=0，或带脏标记 INVALID/REMOVED/UPDATE），清洗状态直入 L4 Pool！
+        if (!cached) {
+            addViewHolderToRecycledViewPool(holder, true);
+            recycled = true;
+        }
+    }
+    mViewInfoStore.removeViewHolder(holder);
+    if (!cached &amp;&amp; !recycled &amp;&amp; transientStatePreventsRecycling) {
+        holder.mBindingAdapter = null;
+        holder.mOwnerRecyclerView = null;
+    }
+}</code></pre>
+  </div>
+
+  <h3 id="sec-4-4-flags">ViewHolder 核心位标志（Flags）状态机速查</h3>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>标志位 / 字段</th>
+          <th>含义与打标时机</th>
+          <th>对四级缓存复用的直接影响</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>FLAG_BOUND</code></td>
+          <td>该 ViewHolder 已成功绑定有效位置的数据</td>
+          <td>L1/L2 命中时若包含此位且无脏标记，彻底跳过 <code>onBindViewHolder()</code></td>
+        </tr>
+        <tr>
+          <td><code>FLAG_UPDATE</code></td>
+          <td>调用了 <code>notifyItemChanged()</code>，数据需局部/全量重绑</td>
+          <td>回收时<strong>无法进 L2</strong>（直入 L4）；下次展示必须重走 <code>onBindViewHolder</code></td>
+        </tr>
+        <tr>
+          <td><code>FLAG_INVALID</code></td>
+          <td>调用了 <code>notifyDataSetChanged()</code>，数据与位置全部作废</td>
+          <td>回收时跳过 L2 直入 L4；且若未开启 <code>hasStableIds</code>，L1/L2 全部失效</td>
+        </tr>
+        <tr>
+          <td><code>FLAG_REMOVED</code></td>
+          <td>对应 Item 已被删除（可能正在播放淡出动画）</td>
+          <td>跳过 L2，动画结束后直接清洗进入 L4 <code>RecycledViewPool</code></td>
+        </tr>
+        <tr>
+          <td><code>FLAG_TMP_DETACHED</code></td>
+          <td>调用 <code>detachViewFromParent</code> 临时剥离（如 Scrap 期间）</td>
+          <td>禁止直接 <code>recycle</code>，必须先完整 <code>removeDetachedView</code> 才能进 L4</td>
+        </tr>
+        <tr>
+          <td><code>mIsRecyclableCount</code></td>
+          <td>由 <code>holder.setIsRecyclable(boolean)</code> 维护的<strong>引用计数器</strong></td>
+          <td>每调一次 <code>false</code> 计数 +1，必须成对调 <code>true</code> 减回 0，否则该 VH <strong>永久不回收直至 OOM</strong>！</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Interactive Widget 1: 4-Level Cache Lookup & Hit Simulator -->
+  <h3 id="sec-4-4-simulator">⚡ 交互实验台：四级缓存查询命中与回收模拟器</h3>
+  <p>在下方切换真实业务运行场景，动态调整 <code>mCachedViews</code> 容量、<code>RecycledViewPool</code> 单类型上限、<code>hasStableIds</code> 与 <code>GapWorker</code> 开关，实时推演 <code>tryGetViewHolderForPositionByDeadline()</code> 的命中层级、回调次数与 120Hz 单帧预算占比：</p>
+
+  <div class="widget-box" id="cache-sim-widget">
+    <div class="widget-header">
+      <span class="widget-title">⚡ RecyclerView 四级缓存命中链路模拟器</span>
+      <span class="topic-chip">模拟 tryGetViewHolderForPositionByDeadline()</span>
+    </div>
+
+    <div class="widget-grid">
+      <div class="form-group">
+        <label for="rv-sim-scenario">模拟运行场景</label>
+        <select id="rv-sim-scenario">
+          <option value="init">1. 初次首屏冷启动加载</option>
+          <option value="small_scroll_back" selected>2. 滑出 1 项后立即反向微滑回看</option>
+          <option value="fast_fling">3. 持续高速向下 Fling 滚动新内容</option>
+          <option value="notify_changed_payload">4. 局部刷新 notifyItemChanged(pos, payload)</option>
+          <option value="notify_changed_no_payload">5. 局部刷新 notifyItemChanged(pos) 无 Payload</option>
+          <option value="notify_dataset_changed">6. 全量刷新 notifyDataSetChanged()</option>
+          <option value="custom_extension">7. 命中自定义 ViewCacheExtension</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="rv-sim-cache-size"><span>L2 mCachedViews 容量</span><span id="rv-sim-cache-size-val">2 (默认)</span></label>
+        <input id="rv-sim-cache-size" type="range" min="0" max="8" value="2" />
+      </div>
+
+      <div class="form-group">
+        <label for="rv-sim-pool-size"><span>L4 RecycledViewPool 单类型上限</span><span id="rv-sim-pool-size-val">5 (默认)</span></label>
+        <input id="rv-sim-pool-size" type="range" min="0" max="15" value="5" />
+      </div>
+
+      <div class="form-group">
+        <label for="rv-sim-stable-ids">Adapter.hasStableIds</label>
+        <select id="rv-sim-stable-ids">
+          <option value="false" selected>false（默认关闭）</option>
+          <option value="true">true（开启全局稳定 ID）</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="rv-sim-gapworker">GapWorker 跨帧预取</label>
+        <select id="rv-sim-gapworker">
+          <option value="true" selected>开启（默认 API 21+）</option>
+          <option value="false">关闭（isItemPrefetchEnabled=false）</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="sim-results">
+      <div class="sim-metric">
+        <div class="sim-metric-label">最终命中缓存层级</div>
+        <div class="sim-metric-val" id="rv-sim-hit-level">L2 · mCachedViews</div>
+        <div class="sim-metric-sub" id="rv-sim-hit-sub">精确 position 命中</div>
+      </div>
+      <div class="sim-metric">
+        <div class="sim-metric-label">Adapter 回调触发</div>
+        <div class="sim-metric-val" id="rv-sim-create-bind">0 Create / 0 Bind</div>
+        <div class="sim-metric-sub" id="rv-sim-cb-sub">免创建、免重绑</div>
+      </div>
+      <div class="sim-metric">
+        <div class="sim-metric-label">单 Item 主线程耗时估算</div>
+        <div class="sim-metric-val" id="rv-sim-cost">~0.12 ms</div>
+        <div class="sim-metric-sub" id="rv-sim-frame-budget">占 120Hz (8.33ms) 预算 1.4%</div>
+      </div>
+    </div>
+
+    <div class="sim-bar-wrap">
+      <div style="display:flex;justify-content:space-between;font-size:0.8rem;font-weight:700;color:var(--text-primary);">
+        <span>当前场景 4 级缓存活跃/占用占比分布</span>
+        <span id="rv-sim-verdict" style="color:var(--accent-2);">极速零卡顿</span>
+      </div>
+      <div class="sim-bar">
+        <div class="sim-bar-mem" id="rv-sim-bar-l1" style="width:20%;"></div>
+        <div class="sim-bar-pool" id="rv-sim-bar-l2" style="width:55%;"></div>
+        <div class="sim-bar-arr" id="rv-sim-bar-l4" style="width:25%;"></div>
+      </div>
+      <div class="sim-legend">
+        <span><i class="legend-dot" style="background:#0284c7;"></i>L1 Scrap (屏内暂存)</span>
+        <span><i class="legend-dot" style="background:#10b981;"></i>L2 mCachedViews (免 rebind 热缓存)</span>
+        <span><i class="legend-dot" style="background:#8b5cf6;"></i>L4 RecycledViewPool (按 viewType 复用)</span>
+      </div>
+    </div>
+
+    <div id="rv-sim-trace" style="margin-top:14px;padding:12px 14px;border-radius:8px;background:var(--bg-surface);border:1px solid var(--border-color);font-size:0.84rem;line-height:1.65;color:var(--text-secondary);"></div>
+  </div>
+</section>
+
+<div class="callout tip">
+  <div class="callout-title">✅ 本章核心速记 / 实践检查清单</div>
+  <ul>
+    <li><strong>查询口诀</strong>：<code>Pre-Layout 查 mChangedScrap</code> → <code>按 pos 查 L1/Hidden/L2</code> → <code>按 stableId 查 L1/L2</code> → <code>查 L3 Extension</code> → <code>按 type 查 L4 Pool</code> → <code>限时 deadlineNs 新建</code>。</li>
+    <li><strong>回收口诀</strong>：屏内重排走 <code>Scrap</code>（不 detach Window）；滑出视口走 <code>Recycle</code>——干净项进 L2（FIFO 满 2 淘汰进 L4），脏项直接跳过 L2 清洗入 L4（桶满 5 丢弃 GC）。</li>
+    <li><strong>保留 L2 容量</strong>：哪怕纯单向信息流也不要设 <code>setItemViewCacheSize(0)</code>，因为 <code>GapWorker</code> 跨帧预取好的卡片正是落盘在 L2 等候下一帧秒取的！</li>
+    <li><strong>禁区警告</strong>：严禁为掩盖状态错乱滥用 <code>holder.setIsRecyclable(false)</code>，计数器不归零必然导致内存只增不减直至 OOM。</li>
+  </ul>
+</div>
+
+
+        <nav class="page-pager" aria-label="章节翻页">
+  <a class="pager-card" href="./03-three-step-layout-fill.html"><span class="pager-label">← 上一章</span><span class="pager-title">第 3 章：三步预测布局（dispatchLayoutStep1/2/3）与按需填充引擎</span></a>
+  <a class="pager-card next" href="./05-decoration-touchhelper.html"><span class="pager-label">下一章 →</span><span class="pager-title">第 5 章：ItemDecoration 绘制引擎与 ItemTouchHelper 拖拽侧滑实战</span></a>
+</nav>
+
+        <footer class="manual-footer">
+          <p><strong>Android RecyclerView 内核源码与 120Hz 性能优化电子书</strong> · <a href="../index.html" style="color:var(--accent);text-decoration:none;font-weight:700;">返回电子书封面与总目录</a></p>
+          <p>按 <code>⌘K</code> / <code>Ctrl+K</code> 可跨全书 10 章实时检索源码类名、架构图与踩坑点。</p>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <div id="search-modal" class="search-modal" role="dialog" aria-modal="true" aria-label="全书搜索">
+    <div class="search-dialog">
+      <div class="search-input-wrap">
+        <span>🔍</span>
+        <input id="search-input" type="text" data-hint="跨全书 10 章实时检索（如 tryGetViewHolder、GapWorker、Myers、StickyHeader、Inconsistency）..." placeholder="跨全书 10 章实时检索（如 tryGetViewHolder、GapWorker、Myers、StickyHeader、Inconsistency）..." autocomplete="off" />
+        <button id="search-close" class="icon-btn" type="button" style="height:28px;padding:0 10px;font-size:0.78rem;">ESC</button>
+      </div>
+      <div id="search-results" class="search-results"></div>
+    </div>
+  </div>
+
+  <button id="back-to-top" type="button" aria-label="返回顶部" title="返回顶部">↑</button>
+
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/app.js"></script>
+  <script src="../assets/extra.js"></script>
+</body>
+</html>
